@@ -102,3 +102,10 @@ Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en c
 - **Problema**: qwen2.5:3b daba respuestas sin sentido (bujía → palanca de cambios; ABS → no encontrado) por MMR λ=0.5 (colaba fragmentos ajenos) y poca fidelidad del 3B al contexto.
 - **Cambios**: `MMR_LAMBDA_MULT=0.85` (relevancia) y `RETRIEVAL_K=4`; chat por defecto **`llama3.2:3b`** (ya en hp, ~71 % GPU con bge-m3 en CPU, respuestas 4–15 s en caliente; primera tras inactividad ~30–40 s por carga). Prompt: ignorar fragmentos ajenos. `TELEGRAM_ALLOWED_CHAT_IDS=2128160911` en GitHub Secrets (solo el chat del dueño).
 - **Verificado directo**: bujía → pasos correctos (p.226/230/229); llanta trasera → pasos resumidos (p.294); ABS → «Sí, la GSX250F tiene frenos ABS»; ET → 9,0 N·m; perno cubierta → 5.5/0.56/4.05; ISC → 5.0/0.51/3.70. Suite 57 passed, 5 skipped. Bot redesplegado (`deploy.yml`).
+
+### Retrieval híbrido (2026-12-21, D-13)
+
+- Tras el banco de 17 preguntas: 15/17 correctas; fallos #13 (ajuste de cadena: prompt mezclaba inspección de longitud con ajuste) y #15 (DTC C13: la búsqueda vectorial no traía p.74).
+- `retrieval/bm25.py`: BM25 en Python puro (tokenizador sin acentos + stopwords, conserva códigos). `vectorstore/chroma.py`: `mmr_search` híbrido = densa (Chroma `query`) + BM25 → **RRF** → **MMR** con relevancia RRF normalizada y embeddings ya guardados (no re-embebe); `HYBRID_SEARCH=false` vuelve al MMR vectorial. Cache BM25 se invalida en `add_documents`/`delete_all`.
+- `generation/prompts.py`: regla de subsecciones (si hay «Inspección…» y «Ajuste…», usar solo la que corresponde a la pregunta).
+- Tests: `tests/test_bm25.py` + casos híbridos en `tests/test_vectorstore.py`; suite **66 passed, 5 skipped**.

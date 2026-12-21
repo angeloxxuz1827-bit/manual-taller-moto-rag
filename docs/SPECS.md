@@ -24,7 +24,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | Vector store V2 | **Supabase pgvector** | 🔮 Fase 10, fuera de la V1 |
 | Storage | **Local en volumen Docker** (V1 sin AWS) o S3 real (boto3) | Bucket `manual-taller-moto-rag-610433739351` ✅ creado 2026-10-22 |
 | Extracción PDF | **Híbrida**: texto con PyMuPDF (orden de columnas) + tablas con pdfplumber | D-08: pdfplumber para tablas (PyMuPDF detecta 0). D-09: texto con PyMuPDF (pdfplumber entrelazaba columnas). Imágenes/diagramas fuera de alcance V1 |
-| Retrieval | **MMR** | `k`, `fetch_k`, `lambda_mult` configurables |
+| Retrieval | **Híbrido**: vectorial + BM25 (RRF) y selección **MMR** | `k`, `fetch_k`, `lambda_mult`, `HYBRID_SEARCH` configurables (D-13) |
 | Citas | **Sí: página/capítulo** | Requiere metadata en chunks |
 | Memoria | **Historial de N turnos/usuario** | N inicial = 6 (configurable) |
 | Interfaz | **Telegram vía API HTTP oficial** (long polling, adaptador propio, D-06) | El núcleo no depende de Telegram |
@@ -195,6 +195,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 
 | D-11 | **Sin AWS por defecto**: embeddings y chat con **Ollama en hp** (`bge-m3` 1024d; `llama3.2:3b`) y `STORAGE_DRIVER=local` en volumen Docker; Bedrock/S3 quedan como alternativas configurables (`EMBEDDINGS_PROVIDER`, `LLM_PROVIDER`, `STORAGE_DRIVER`) | ✅ | Evita depender de credenciales/coste AWS (las claves disponibles no tenían permisos del proyecto). hp ya expone Ollama en Tailscale `100.98.68.66:11434`; GPU de hp parcialmente ocupada por `whisper.service` (~830 MiB) → modelos en CPU (`bge-m3` ~165 ms/texto; ingesta ~6 min). Cambiar de modelo/proveedor de embeddings obliga a reindexar. Chat `llama3.2:3b` por seguir mejor las instrucciones en español y no mezclar fragmentos (qwen2.5:3b fallaba); MMR `lambda=0.85` y `k=4` para priorizar relevancia |
 | D-12 | **Servicio 24/7**: servicio `bot` en `docker-compose.yml` con `restart: unless-stopped`, desplegado por `deploy.yml` (`workflow_dispatch`, runner `lenovo-moto`) con `docker compose up -d bot`; `TELEGRAM_BOT_TOKEN` desde GitHub Secrets inyectado por entorno al arrancar (no está en el compose ni en el repo) | ✅ | El bot debe quedar `Up` como cualquier servicio; Docker lo reinicia tras caídas/reboot. El token queda en la config del contenedor Docker en el host (no en un archivo del proyecto) |
+| D-13 | **Retrieval híbrido**: vectorial (bge-m3) + léxico **BM25** en Python puro (minúsculas, sin acentos, stopwords, conserva códigos `C13`/`P0105`) fusionados con **RRF** y seleccionados con **MMR**; `HYBRID_SEARCH=false` vuelve a solo vectorial | ✅ | La búsqueda solo vectorial perdía códigos cortos de avería (DTC C13 → p.74 no entraba en top-4). BM25 se construye en memoria sobre los 2.021 chunks (sin reindexar ni dependencias); la relevancia para MMR usa el score RRF normalizado |
 
 ---
 

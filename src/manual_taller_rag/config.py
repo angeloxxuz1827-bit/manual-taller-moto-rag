@@ -41,6 +41,13 @@ def _env_float(name: str, default: float) -> float:
     return float(_env(name, str(default)))
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    valor = os.getenv(name)
+    if valor is None:
+        return default
+    return valor.strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
+
+
 def _resolve(path_str: str) -> Path:
     """Resuelve un path relativo contra la raíz del proyecto."""
     path = Path(path_str)
@@ -95,6 +102,7 @@ class Settings:
 
     # Vector store
     vectorstore_driver: str = field(default_factory=lambda: _env("VECTORSTORE_DRIVER", "chroma"))
+    hybrid_search: bool = field(default_factory=lambda: _env_bool("HYBRID_SEARCH", True))
     chroma_persist_dir: Path = field(
         default_factory=lambda: _resolve(_env("CHROMA_PERSIST_DIR", ".chroma"))
     )
@@ -169,7 +177,11 @@ def get_vectorstore(
     cfg = settings if settings is not None else load_settings()
     emb = embeddings if embeddings is not None else get_embeddings(cfg)
     if cfg.vectorstore_driver == "chroma":
-        return ChromaVectorStore(persist_dir=cfg.chroma_persist_dir, embeddings=emb)
+        return ChromaVectorStore(
+            persist_dir=cfg.chroma_persist_dir,
+            embeddings=emb,
+            hybrid_search=cfg.hybrid_search,
+        )
     if cfg.vectorstore_driver == "supabase":
         raise NotImplementedError(
             "Supabase pgvector es la Fase 10: usa VECTORSTORE_DRIVER=chroma en V1"

@@ -85,3 +85,77 @@ def test_delete_all_deja_el_store_operativo(store: ChromaVectorStore) -> None:
     # y sigue operativo para reindexar (riesgo conocido: cambio de embeddings)
     store.add_documents([_doc("y", 2, "text", "b")], ids=["b"])
     assert store.count() == 1
+
+
+class _EmbeddingsConstantes:
+    """Todos los vectores iguales: la búsqueda densa no distingue; decide BM25."""
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [1.0, 0.0]
+
+
+def test_hibrido_rescata_codigo_que_la_busqueda_densa_no_distingue(tmp_path: Path) -> None:
+    store = ChromaVectorStore(
+        persist_dir=tmp_path / ".chroma", embeddings=_EmbeddingsConstantes()
+    )
+    docs = [
+        _doc("El filtro de aceite se cambia cada 5000 km.", 5, "text", "a"),
+        _doc(
+            "DTC P0105 / P0107 (C13): comprobación del circuito de alimentación del sensor IAP.",
+            74,
+            "text",
+            "c13",
+        ),
+        _doc("La bujía NGK se sustituye cada 6000 km.", 9, "text", "b"),
+    ]
+    store.add_documents(docs, ids=["a", "c13", "b"])
+
+    resultado = store.mmr_search("¿Qué significa el DTC C13?", k=1, fetch_k=3, lambda_mult=0.85)
+
+    assert resultado
+    assert resultado[0].metadata["page"] == 74
+    assert "C13" in resultado[0].page_content
+
+
+def test_hibrido_invalida_indice_lexico_tras_anadir(tmp_path: Path) -> None:
+    store = ChromaVectorStore(
+        persist_dir=tmp_path / ".chroma", embeddings=_EmbeddingsConstantes()
+    )
+    store.add_documents([_doc("Cambio de aceite del motor.", 1, "text", "a")], ids=["a"])
+    assert "C13" not in store.mmr_search("DTC C13", k=1, fetch_k=2, lambda_mult=0.85)[0].page_content
+
+    store.add_documents(
+        [_doc("DTC P0105 (C13): sensor IAP.", 74, "text", "c13")], ids=["c13"]
+    )
+    resultado = store.mmr_search("DTC C13", k=1, fetch_k=2, lambda_mult=0.85)
+    assert "C13" in resultado[0].page_content
+
+
+def test_hibrido_desactivable_vuelve_a_mmr_vectorial(tmp_path: Path) -> None:
+    store = ChromaVectorStore(
+        persist_dir=tmp_path / ".chroma",
+        embeddings=EmbeddingsFake(),
+        hybrid_search=False,
+    )
+    docs = [
+        _doc("El filtro de aceite se cambia cada 5000 km.", 5, "text", "a"),
+        _doc("La bujía NGK se sustituye cada 6000 km.", 9, "text", "b"),
+    ]
+    store.add_documents(docs, ids=["a", "b"])
+    resultado = store.mmr_search("filtro de aceite", k=1, fetch_k=2, lambda_mult=0.85)
+    assert resultado
+    assert "filtro de aceite" in resultado[0].page_content
+
+
+def test_config_hybrid_search_se_configura_por_entorno(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from manual_taller_rag.config import Settings
+
+    monkeypatch.delenv("HYBRID_SEARCH", raising=False)
+    assert Settings().hybrid_search is True
+    monkeypatch.setenv("HYBRID_SEARCH", "false")
+    assert Settings().hybrid_search is False
