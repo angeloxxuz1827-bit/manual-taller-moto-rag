@@ -85,6 +85,19 @@ def _formatear_tabla(markdown: str) -> str:
         cabecera = fusionada
         cuerpo = cuerpo[1:]
 
+    # Descarta filas completamente vacías (diagramas de cableado) y columnas
+    # que no tienen ningún dato: reduce mucho el contexto sin perder contenido.
+    cuerpo = [fila for fila in cuerpo if any(fila)]
+    usadas = [
+        i
+        for i in range(ancho)
+        if cabecera[i] or any(i < len(fila) and fila[i] for fila in cuerpo)
+    ]
+    if usadas and len(usadas) < ancho:
+        cabecera = [cabecera[i] for i in usadas]
+        cuerpo = [[fila[i] if i < len(fila) else "" for i in usadas] for fila in cuerpo]
+        ancho = len(usadas)
+
     salida = [
         "| " + " | ".join(cabecera) + " |",
         "| " + " | ".join(["---"] * ancho) + " |",

@@ -28,6 +28,7 @@ services:
       OLLAMA_EMBED_MODEL: bge-m3
       OLLAMA_EMBED_NUM_GPU: "0"
       OLLAMA_CHAT_MODEL: qwen2.5:3b
+      OLLAMA_CHAT_NUM_CTX: "8192"
       CHUNK_SIZE: "1200"
       CHUNK_OVERLAP: "150"
       RETRIEVAL_K: "6"

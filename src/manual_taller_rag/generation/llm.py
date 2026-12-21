@@ -21,6 +21,10 @@ def construir_llm(*, model_id: str, region: str) -> BaseChatModel:
     )
 
 
-def construir_llm_ollama(*, base_url: str, model: str) -> BaseChatModel:
+def construir_llm_ollama(
+    *, base_url: str, model: str, num_ctx: int | None = None
+) -> BaseChatModel:
     """Devuelve el chat model Ollama indicado (default: qwen2.5:3b en hp)."""
-    return ChatOllama(base_url=base_url, model=model, temperature=0.0)
+    return ChatOllama(
+        base_url=base_url, model=model, temperature=0.0, num_ctx=num_ctx
+    )

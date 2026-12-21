@@ -80,6 +80,9 @@ class Settings:
     ollama_chat_model: str = field(
         default_factory=lambda: _env("OLLAMA_CHAT_MODEL", "qwen2.5:3b")
     )
+    ollama_chat_num_ctx: int = field(
+        default_factory=lambda: _env_int("OLLAMA_CHAT_NUM_CTX", 8192)
+    )
 
     # Storage (Fase 1)
     storage_driver: str = field(default_factory=lambda: _env("STORAGE_DRIVER", "local"))
@@ -177,7 +180,11 @@ def build_rag(settings: Settings | None = None) -> ManualTallerRAG:
         store, k=cfg.retrieval_k, fetch_k=cfg.mmr_fetch_k, lambda_mult=cfg.mmr_lambda_mult
     )
     if cfg.llm_provider == "ollama":
-        llm = construir_llm_ollama(base_url=cfg.ollama_base_url, model=cfg.ollama_chat_model)
+        llm = construir_llm_ollama(
+            base_url=cfg.ollama_base_url,
+            model=cfg.ollama_chat_model,
+            num_ctx=cfg.ollama_chat_num_ctx,
+        )
     elif cfg.llm_provider == "bedrock":
         llm = construir_llm(model_id=cfg.bedrock_chat_model_id, region=cfg.aws_region)
     else:

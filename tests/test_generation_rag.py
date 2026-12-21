@@ -84,6 +84,13 @@ def test_construir_contexto_convierte_referencias_internas() -> None:
     assert "Página 1C-7" not in contexto
 
 
+def test_construir_contexto_elimina_filas_vacias_en_tablas() -> None:
+    tabla = "| Col | Val |\n| --- | --- |\n|  |  |\n| A | 1 |\n|  |  |"
+    doc = Document(page_content=tabla, metadata={"page": 1, "kind": "table"})
+    filas = [l for l in construir_contexto([doc]).splitlines() if l.startswith("|")]
+    assert filas == ["| Col | Val |", "| --- | --- |", "| A | 1 |"]
+
+
 def test_construir_contexto_respeta_pipes_escapados_en_tablas() -> None:
     tabla = "| Pieza | Nota |\n| --- | --- |\n| A\\|B | ok |"
     doc = Document(page_content=tabla, metadata={"page": 1, "kind": "table"})
@@ -100,9 +107,12 @@ def test_construir_llm_fija_el_modelo() -> None:
 
 
 def test_construir_llm_ollama_fija_modelo() -> None:
-    llm = construir_llm_ollama(base_url="http://100.98.68.66:11434", model="qwen2.5:3b")
+    llm = construir_llm_ollama(
+        base_url="http://100.98.68.66:11434", model="qwen2.5:3b", num_ctx=8192
+    )
     assert llm.model == "qwen2.5:3b"  # type: ignore[attr-defined]
     assert llm.base_url == "http://100.98.68.66:11434"  # type: ignore[attr-defined]
+    assert llm.num_ctx == 8192  # type: ignore[attr-defined]
 
 
 def test_rag_answer_con_citas_y_fuentes() -> None:
