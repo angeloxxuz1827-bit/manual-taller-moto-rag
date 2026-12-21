@@ -18,11 +18,11 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 |---|---|---|
 | Lenguaje | Python 3.14 (`.venv` existente) | Compatibilidad de dependencias verificada |
 | Orquestación IA | **LangChain 1.x** (+ `langchain-aws`) | API 1.x, no 0.x |
-| LLM | **AWS Bedrock**, modelo por `.env` | Default: `anthropic.claude-haiku-4-5-20251001-v1:0` |
-| Embeddings | **`amazon.titan-embed-text-v2:0`** | 1024 dims; cambiarlo ⇒ reindexar |
+| LLM | **Ollama en hp** (`qwen2.5:3b`, por defecto D-11) o AWS Bedrock por `.env` | Bedrock opcional: `anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Embeddings | **Ollama `bge-m3`** en hp (1024d, D-11) o AWS Bedrock Titan v2 por `.env` | 1024 dims; cambiarlo ⇒ reindexar |
 | Vector store V1 | **ChromaDB local** (persistencia en disco) | |
 | Vector store V2 | **Supabase pgvector** | 🔮 Fase 10, fuera de la V1 |
-| Storage | **S3 real (boto3) + driver local** | Bucket `manual-taller-moto-rag-610433739351` ✅ creado 2026-10-22 |
+| Storage | **Local en volumen Docker** (V1 sin AWS) o S3 real (boto3) | Bucket `manual-taller-moto-rag-610433739351` ✅ creado 2026-10-22 |
 | Extracción PDF | **Híbrida**: texto con PyMuPDF (orden de columnas) + tablas con pdfplumber | D-08: pdfplumber para tablas (PyMuPDF detecta 0). D-09: texto con PyMuPDF (pdfplumber entrelazaba columnas). Imágenes/diagramas fuera de alcance V1 |
 | Retrieval | **MMR** | `k`, `fetch_k`, `lambda_mult` configurables |
 | Citas | **Sí: página/capítulo** | Requiere metadata en chunks |
@@ -132,9 +132,10 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ `vectorstore/base.py` (puerto) + `vectorstore/chroma.py` (persistencia en disco, upsert por ID, búsqueda MMR)
 - ✅ `scripts/ingest.py` + `ingestion/pipeline.py` end-to-end: storage → extract → chunk → embed → index, **idempotente**
 - ✅ Adelanto mínimo de F5–F7 para el demo: `retrieval/retriever.py` (MMR), `generation/` (prompt + LLM), `rag.py` (respuesta con citas) e `interfaces/cli.py`
+- ✅ Proveedores locales por defecto (D-11): `embeddings/ollama.py` (`bge-m3`, 1024d en hp) y chat `qwen2.5:3b` en hp vía `langchain-ollama`; `config.py` decide por `EMBEDDINGS_PROVIDER` / `LLM_PROVIDER` (`ollama` | `bedrock`)
 - ✅ `config.py`: fábricas `get_embeddings()`, `get_vectorstore()` y `build_rag()`
-- ✅ Flujo de despliegue (D-10 + F8 adelantada): `Dockerfile` + `docker-compose.yml` (imagen `manual-taller-moto-rag`, volúmenes Docker `manual_data` y `chroma_data`; en el Lenovo sólo vive el compose); workflows `ci.yml` (pytest + build de imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto`, construyen la imagen y ejecutan `docker compose run` con secretos AWS de GitHub pasados por entorno)
-- ⬜ **Criterio pendiente**: ejecutar la ingesta real en el runner y comprobar doble ejecución sin duplicados + búsqueda coherente. Tests herméticos: suite local en verde (mocks, sin AWS)
+- ✅ Flujo de despliegue (D-10 + F8 adelantada): `Dockerfile` + `docker-compose.yml` (imagen `manual-taller-moto-rag`, volúmenes Docker `manual_data` y `chroma_data`; en el Lenovo sólo vive el compose); workflows `ci.yml` (pytest + build de imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto`, construyen la imagen y ejecutan `docker compose run` sin secretos)
+- ⬜ **Criterio pendiente**: ejecutar la ingesta real en el runner con `bge-m3` y comprobar doble ejecución sin duplicados + búsqueda coherente. Tests herméticos: suite local en verde (mocks, sin red)
 
 ### Fase 5 — Retrieval + evaluación
 
@@ -188,7 +189,9 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-07 | Estrategia de despliegue en EC2 (systemd vs compose) | 🔮 | Se decide en F9 |
 | D-08 | Motor de extracción: **pdfplumber único** (texto+tablas); PyMuPDF solo en tests/diagnóstico | ⚠️ | Parcialmente superada por D-09: pdfplumber sigue para **tablas** (PyMuPDF `find_tables` 2.0 = 5–8 s/pág sin caché, 0 detecciones; pdfplumber ~0,1 s/pág y detecta tablas en 402/626 páginas); el **texto** pasó a PyMuPDF |
 | D-09 | Extracción **híbrida**: texto con PyMuPDF + tablas con pdfplumber; bboxes de tabla sin conversión | ✅ | pdfplumber entrelazaba líneas base de columnas izq/der en páginas a dos columnas (p.116); PyMuPDF agrupa por bloques y respeta el orden de lectura (verificado en p.116/121/144/191). Ambas librerías usan origen arriba-izquierda en puntos PDF → mismo sistema de coordenadas, sin *y-flip* |
-| D-10 | **Entrega/despliegue en contenedor**: imagen `manual-taller-moto-rag` construida por los workflows (Dockerfile en el repo); en el Lenovo sólo vive `proyectos/manual-taller-moto/docker-compose.yml`; PDF e índice en volúmenes Docker (`manual_data`, `chroma_data`); ejecución manual (`workflow_dispatch`) en runner **self-hosted `lenovo-moto`** con `docker compose run` y secretos AWS de **GitHub Secrets** pasados por entorno | ✅ | Separa desarrollo (Acer, tests con mocks) de ejecución real (Lenovo). `actions/setup-python` no ofrece 3.12 para Debian 13 y el Lenovo no tiene `pip`/`venv`; el contenedor da Python 3.12 exacto sin ensuciar el host. Chroma embebido en V1; volúmenes Docker en vez de ficheros sueltos. `workflow_dispatch` evita ejecuciones accidentales. `TELEGRAM_BOT_TOKEN` queda para F7 |
+| D-10 | **Entrega/despliegue en contenedor**: imagen `manual-taller-moto-rag` construida por los workflows (Dockerfile en el repo); en el Lenovo sólo vive `proyectos/manual-taller-moto/docker-compose.yml`; PDF e índice en volúmenes Docker (`manual_data`, `chroma_data`); ejecución manual (`workflow_dispatch`) en runner **self-hosted `lenovo-moto`** con `docker compose run` (sin secretos, ver D-11) | ✅ | Separa desarrollo (Acer, tests con mocks) de ejecución real (Lenovo). `actions/setup-python` no ofrece 3.12 para Debian 13 y el Lenovo no tiene `pip`/`venv`; el contenedor da Python 3.12 exacto sin ensuciar el host. Chroma embebido en V1; volúmenes Docker en vez de ficheros sueltos. `workflow_dispatch` evita ejecuciones accidentales. `TELEGRAM_BOT_TOKEN` queda para F7 |
+
+| D-11 | **Sin AWS por defecto**: embeddings y chat con **Ollama en hp** (`bge-m3` 1024d; `qwen2.5:3b`) y `STORAGE_DRIVER=local` en volumen Docker; Bedrock/S3 quedan como alternativas configurables (`EMBEDDINGS_PROVIDER`, `LLM_PROVIDER`, `STORAGE_DRIVER`) | ✅ | Evita depender de credenciales/coste AWS (las claves disponibles no tenían permisos del proyecto). hp ya expone Ollama en Tailscale `100.98.68.66:11434`; GPU de hp parcialmente ocupada por `whisper.service` (~830 MiB) → modelos en CPU (`bge-m3` ~165 ms/texto; ingesta ~6 min). Cambiar de modelo/proveedor de embeddings obliga a reindexar |
 
 ---
 

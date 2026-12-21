@@ -2,11 +2,6 @@ name: Ingesta del manual
 
 on:
   workflow_dispatch:
-    inputs:
-      subir_s3:
-        description: "Subir el PDF al bucket S3 si aún no está"
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -18,34 +13,24 @@ concurrency:
 jobs:
   ingesta:
     # Runner self-hosted del Lenovo. Construye la imagen desde el checkout y la
-    # ejecuta con docker compose (sólo el compose vive en el servidor). Las
-    # credenciales AWS se pasan al contenedor desde GitHub Secrets.
+    # ejecuta con docker compose (sólo el compose vive en el servidor).
+    # Sin secretos: embeddings con bge-m3 en Ollama de hp y PDF en el volumen
+    # Docker `manual_data`.
     runs-on: [self-hosted, lenovo-moto]
     timeout-minutes: 60
-
-    env:
-      COMPOSE_FILE: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/docker-compose.yml
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Sincronizar docker-compose.yml en el servidor
-        run: install -m 644 docker-compose.yml "$COMPOSE_FILE"
+        run: install -m 644 docker-compose.yml "$HOME/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/docker-compose.yml"
 
       - name: Construir la imagen
         run: docker build -t manual-taller-moto-rag:latest .
 
       - name: Ingesta (extracción + embeddings + Chroma)
-        env:
-          SUBIR_S3: ${{ inputs.subir_s3 }}
         run: |
           set -euo pipefail
-          opts=(-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY)
-          if [ "$SUBIR_S3" != "true" ]; then
-            opts+=(-e STORAGE_DRIVER=local)
-          fi
+          COMPOSE_FILE="$HOME/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/docker-compose.yml"
           docker compose -f "$COMPOSE_FILE" run --rm -T \
-            "${opts[@]}" \
             app scripts/ingest.py --file /runtime/data/GSX_GIXXER250.pdf

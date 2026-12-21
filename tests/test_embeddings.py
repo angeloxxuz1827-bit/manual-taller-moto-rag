@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from manual_taller_rag.config import Settings, get_embeddings
 from manual_taller_rag.embeddings.base import EmbeddingsPort
 from manual_taller_rag.embeddings.bedrock_titan import BedrockTitanEmbeddings
+from manual_taller_rag.embeddings.ollama import OllamaEmbeddingsAdapter
 
 
 class _ModeloFake:
@@ -37,3 +39,46 @@ def test_bedrock_titan_delega_en_langchain(monkeypatch: pytest.MonkeyPatch) -> N
     consulta = emb.embed_query("hola")
     assert len(consulta) == 4
     assert consulta[0] == 1.0
+
+
+class _ModeloFakeOllama:
+    """Sustituto de ``OllamaEmbeddings``: registra lotes y devuelve vectores fijos."""
+
+    def __init__(self) -> None:
+        self.lotes: list[list[str]] = []
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.lotes.append(list(texts))
+        return [[float(len(t)), float(len(t))] for t in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [float(len(text)), 0.0]
+
+
+def test_ollama_adapter_lotea_y_delega() -> None:
+    adapter = OllamaEmbeddingsAdapter(
+        base_url="http://localhost:11434", model="bge-m3", batch_size=2
+    )
+    fake = _ModeloFakeOllama()
+    adapter._modelo = fake  # type: ignore[assignment]
+
+    vectores = adapter.embed_documents(["a", "bb", "ccc"])
+
+    assert fake.lotes == [["a", "bb"], ["ccc"]]
+    assert vectores == [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]
+    assert adapter.embed_query("hola") == [4.0, 0.0]
+
+
+def test_config_elige_proveedor_ollama() -> None:
+    emb = get_embeddings(Settings(embeddings_provider="ollama"))
+    assert isinstance(emb, OllamaEmbeddingsAdapter)
+
+
+def test_config_elige_proveedor_bedrock() -> None:
+    emb = get_embeddings(Settings(embeddings_provider="bedrock"))
+    assert isinstance(emb, BedrockTitanEmbeddings)
+
+
+def test_config_rechaza_proveedor_desconocido() -> None:
+    with pytest.raises(ValueError, match="EMBEDDINGS_PROVIDER"):
+        get_embeddings(Settings(embeddings_provider="otro"))

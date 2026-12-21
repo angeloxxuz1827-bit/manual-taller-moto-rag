@@ -6,7 +6,7 @@ from typing import Any
 
 from langchain_core.documents import Document
 
-from manual_taller_rag.generation.llm import construir_llm
+from manual_taller_rag.generation.llm import construir_llm, construir_llm_ollama
 from manual_taller_rag.generation.prompts import construir_contexto
 from manual_taller_rag.rag import ManualTallerRAG, RespuestaRAG
 
@@ -59,6 +59,12 @@ def test_construir_llm_fija_el_modelo() -> None:
         model_id="anthropic.claude-haiku-4-5-20251001-v1:0", region="us-east-2"
     )
     assert llm.model_id == "anthropic.claude-haiku-4-5-20251001-v1:0"  # type: ignore[attr-defined]
+
+
+def test_construir_llm_ollama_fija_modelo() -> None:
+    llm = construir_llm_ollama(base_url="http://100.98.68.66:11434", model="qwen2.5:3b")
+    assert llm.model == "qwen2.5:3b"  # type: ignore[attr-defined]
+    assert llm.base_url == "http://100.98.68.66:11434"  # type: ignore[attr-defined]
 
 
 def test_rag_answer_con_citas_y_fuentes() -> None:

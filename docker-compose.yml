@@ -1,11 +1,12 @@
-# Despliegue del RAG del manual de taller (Lenovo, V1).
+# Despliegue del RAG del manual de taller (Lenovo, V1, D-11).
 #
 # En el servidor sólo vive este YAML: la imagen la construyen los workflows de
 # GitHub Actions desde el repo y los datos/índice están en volúmenes Docker
 # (no hay PDF ni .chroma en el host).
 #
-# Las credenciales AWS NO se escriben aquí: los workflows las pasan al
-# contenedor desde GitHub Secrets con `docker compose run -e ...`.
+# Sin AWS: los embeddings y el LLM los sirve Ollama en hp (Tailscale); el PDF
+# se lee del volumen Docker `manual_data`. No hay secretos en este archivo ni
+# en los workflows.
 name: manual-taller-moto
 
 services:
@@ -17,16 +18,15 @@ services:
       PYTHONUNBUFFERED: "1"
       PYTHONIOENCODING: utf-8
       ANONYMIZED_TELEMETRY: "FALSE"
-      AWS_REGION: us-east-2
-      AWS_DEFAULT_REGION: us-east-2
-      STORAGE_DRIVER: s3
-      S3_BUCKET: manual-taller-moto-rag-610433739351
+      STORAGE_DRIVER: local
       LOCAL_DATA_DIR: /runtime/data
       VECTORSTORE_DRIVER: chroma
       CHROMA_PERSIST_DIR: /runtime/.chroma
-      BEDROCK_CHAT_MODEL_ID: anthropic.claude-haiku-4-5-20251001-v1:0
-      BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
-      EMBEDDINGS_DIMENSIONS: "1024"
+      EMBEDDINGS_PROVIDER: ollama
+      LLM_PROVIDER: ollama
+      OLLAMA_BASE_URL: http://100.98.68.66:11434
+      OLLAMA_EMBED_MODEL: bge-m3
+      OLLAMA_CHAT_MODEL: qwen2.5:3b
       CHUNK_SIZE: "1200"
       CHUNK_OVERLAP: "150"
       RETRIEVAL_K: "6"

@@ -15,7 +15,8 @@ from dotenv import load_dotenv
 
 from manual_taller_rag.embeddings.base import EmbeddingsPort
 from manual_taller_rag.embeddings.bedrock_titan import BedrockTitanEmbeddings
-from manual_taller_rag.generation.llm import construir_llm
+from manual_taller_rag.embeddings.ollama import OllamaEmbeddingsAdapter
+from manual_taller_rag.generation.llm import construir_llm, construir_llm_ollama
 from manual_taller_rag.rag import ManualTallerRAG
 from manual_taller_rag.retrieval.retriever import MMRRetriever
 from manual_taller_rag.storage.base import StoragePort
@@ -62,6 +63,19 @@ class Settings:
     )
     embeddings_dimensions: int = field(
         default_factory=lambda: _env_int("EMBEDDINGS_DIMENSIONS", 1024)
+    )
+
+    # Proveedores de embeddings y LLM (D-11): ollama (hp) por defecto | bedrock
+    embeddings_provider: str = field(
+        default_factory=lambda: _env("EMBEDDINGS_PROVIDER", "ollama")
+    )
+    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "ollama"))
+    ollama_base_url: str = field(
+        default_factory=lambda: _env("OLLAMA_BASE_URL", "http://100.98.68.66:11434")
+    )
+    ollama_embed_model: str = field(default_factory=lambda: _env("OLLAMA_EMBED_MODEL", "bge-m3"))
+    ollama_chat_model: str = field(
+        default_factory=lambda: _env("OLLAMA_CHAT_MODEL", "qwen2.5:3b")
     )
 
     # Storage (Fase 1)
@@ -115,12 +129,21 @@ def get_storage(settings: Settings | None = None) -> StoragePort:
 
 
 def get_embeddings(settings: Settings | None = None) -> EmbeddingsPort:
-    """Devuelve el adaptador de embeddings (Bedrock Titan v2, 1024d)."""
+    """Devuelve el adaptador de embeddings según ``EMBEDDINGS_PROVIDER``."""
     cfg = settings if settings is not None else load_settings()
-    return BedrockTitanEmbeddings(
-        model_id=cfg.bedrock_embed_model_id,
-        region=cfg.aws_region,
-        dimensions=cfg.embeddings_dimensions,
+    if cfg.embeddings_provider == "ollama":
+        return OllamaEmbeddingsAdapter(
+            base_url=cfg.ollama_base_url, model=cfg.ollama_embed_model
+        )
+    if cfg.embeddings_provider == "bedrock":
+        return BedrockTitanEmbeddings(
+            model_id=cfg.bedrock_embed_model_id,
+            region=cfg.aws_region,
+            dimensions=cfg.embeddings_dimensions,
+        )
+    raise ValueError(
+        f"EMBEDDINGS_PROVIDER desconocido: {cfg.embeddings_provider!r} "
+        "(esperado 'ollama' o 'bedrock')"
     )
 
 
@@ -148,5 +171,12 @@ def build_rag(settings: Settings | None = None) -> ManualTallerRAG:
     retriever = MMRRetriever(
         store, k=cfg.retrieval_k, fetch_k=cfg.mmr_fetch_k, lambda_mult=cfg.mmr_lambda_mult
     )
-    llm = construir_llm(model_id=cfg.bedrock_chat_model_id, region=cfg.aws_region)
+    if cfg.llm_provider == "ollama":
+        llm = construir_llm_ollama(base_url=cfg.ollama_base_url, model=cfg.ollama_chat_model)
+    elif cfg.llm_provider == "bedrock":
+        llm = construir_llm(model_id=cfg.bedrock_chat_model_id, region=cfg.aws_region)
+    else:
+        raise ValueError(
+            f"LLM_PROVIDER desconocido: {cfg.llm_provider!r} (esperado 'ollama' o 'bedrock')"
+        )
     return ManualTallerRAG(retriever, llm)
