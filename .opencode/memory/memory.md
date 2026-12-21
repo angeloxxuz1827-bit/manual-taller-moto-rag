@@ -88,3 +88,11 @@ Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en c
 - **Arreglo**: `_formatear_tabla` descarta filas vacías y columnas sin datos (p.497: 9.426 → 2.520 chars) y `ChatOllama` usa `num_ctx` configurable (`OLLAMA_CHAT_NUM_CTX`, default **8192**; con 8192 sigue en 23 %/77 % CPU/GPU). Suite: **48 passed, 5 skipped**.
 - **Verificado**: `ET` → «9.0 N·m (0.92 kgf-m, 6.65 lbf-ft) según la tabla de la página 130» (workflow `50896894425`); `HO2` directo → «25 N·m, 2.5 kgf-m, o 18.5 lbf-ft. (p. 130)»; fuera de alcance → «No encuentro esa información en el manual».
 - **Formas de probar** (sin secretos ni AWS): GitHub Actions → *Consulta al manual* → Run workflow (~1 min); o directo en Lenovo: `cd ~/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto && docker compose run --rm -T app -m manual_taller_rag.interfaces.cli "pregunta"` (~13 s). Búsqueda sin LLM: `... app scripts/search.py "pregunta"`. La imagen local se reconstruye al lanzar un workflow (ingest/query).
+
+### Bot Telegram 24/7 desplegado (2026-12-21, commit `889b603`)
+
+- `interfaces/telegram_adapter.py` (API HTTP oficial, long polling, `/start`, `/ayuda`, `/id`; respuestas RAG + Fuentes; troceo 4000; filtro opcional `TELEGRAM_ALLOWED_CHAT_IDS`; errores sin token).
+- `docker-compose.yml`: servicio `bot` con `restart: unless-stopped` + volumen `chroma_data`; token por entorno (`${TELEGRAM_BOT_TOKEN:-}`).
+- Workflow `deploy.yml` (`workflow_dispatch` en `lenovo-moto`): sincroniza compose, construye imagen y `docker compose up -d --no-deps --force-recreate bot`.
+- Secreto `TELEGRAM_BOT_TOKEN` subido a GitHub Secrets desde `.env` por stdin. Despliegue OK (`50898440246`): `manual-taller-moto-bot-1` **Up**, `restart=unless-stopped`, log «Bot conectado: @Rag_Moto_Agent_Bot». Suite: `56 passed, 5 skipped`.
+- Pendiente: confirmar respuesta real en Telegram; restringir chat (usar `/id` y secreto `TELEGRAM_ALLOWED_CHAT_IDS`); memoria F6; actualizar SPECS F7 a ✅ tras prueba.
