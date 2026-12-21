@@ -18,7 +18,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 |---|---|---|
 | Lenguaje | Python 3.14 (`.venv` existente) | Compatibilidad de dependencias verificada |
 | Orquestación IA | **LangChain 1.x** (+ `langchain-aws`) | API 1.x, no 0.x |
-| LLM | **Ollama en hp** (`qwen2.5:3b`, por defecto D-11) o AWS Bedrock por `.env` | Bedrock opcional: `anthropic.claude-haiku-4-5-20251001-v1:0` |
+| LLM | **Ollama en hp** (`llama3.2:3b`, por defecto D-11) o AWS Bedrock por `.env` | Bedrock opcional: `anthropic.claude-haiku-4-5-20251001-v1:0` |
 | Embeddings | **Ollama `bge-m3`** en hp (1024d, D-11) o AWS Bedrock Titan v2 por `.env` | 1024 dims; cambiarlo ⇒ reindexar |
 | Vector store V1 | **ChromaDB local** (persistencia en disco) | |
 | Vector store V2 | **Supabase pgvector** | 🔮 Fase 10, fuera de la V1 |
@@ -71,7 +71,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | `VECTORSTORE_DRIVER` | `chroma` \| `supabase` | F4/F10 |
 | `CHROMA_PERSIST_DIR` | `./.chroma` | F4 |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1200` / `150` (propuesto, ajustar con el PDF real) | F3 |
-| `RETRIEVAL_K` / `MMR_FETCH_K` / `MMR_LAMBDA_MULT` | `6` / `20` / `0.85` | F5 |
+| `RETRIEVAL_K` / `MMR_FETCH_K` / `MMR_LAMBDA_MULT` | `4` / `20` / `0.85` | F5 |
 | `MEMORY_MAX_TURNS` | `6` | F6 |
 | `TELEGRAM_BOT_TOKEN` | (secreto, va en `.env` del usuario) | F7 |
 | `LOG_LEVEL` | `INFO` | F0 |
@@ -132,7 +132,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ `vectorstore/base.py` (puerto) + `vectorstore/chroma.py` (persistencia en disco, upsert por ID, búsqueda MMR)
 - ✅ `scripts/ingest.py` + `ingestion/pipeline.py` end-to-end: storage → extract → chunk → embed → index, **idempotente**
 - ✅ Adelanto mínimo de F5–F7 para el demo: `retrieval/retriever.py` (MMR), `generation/` (prompt + LLM), `rag.py` (respuesta con citas) e `interfaces/cli.py`
-- ✅ Proveedores locales por defecto (D-11): `embeddings/ollama.py` (`bge-m3`, 1024d en hp) y chat `qwen2.5:3b` en hp vía `langchain-ollama`; `config.py` decide por `EMBEDDINGS_PROVIDER` / `LLM_PROVIDER` (`ollama` | `bedrock`)
+- ✅ Proveedores locales por defecto (D-11): `embeddings/ollama.py` (`bge-m3`, 1024d en hp) y chat `llama3.2:3b` en hp vía `langchain-ollama`; `config.py` decide por `EMBEDDINGS_PROVIDER` / `LLM_PROVIDER` (`ollama` | `bedrock`)
 - ✅ `config.py`: fábricas `get_embeddings()`, `get_vectorstore()` y `build_rag()`
 - ✅ Flujo de despliegue (D-10 + F8 adelantada): `Dockerfile` + `docker-compose.yml` (imagen `manual-taller-moto-rag`, volúmenes Docker `manual_data` y `chroma_data`; en el Lenovo sólo vive el compose); workflows `ci.yml` (pytest + build de imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto`, construyen la imagen y ejecutan `docker compose run` sin secretos)
 - ✅ **Criterio (2026-12-21)**: ingesta real en el runner con `bge-m3` → 2.021 chunks indexados en `chroma_data`; consulta real («¿Qué par de apriete lleva el sensor HO2?») → «25 N·m, 2.5 kgf-m, 18.5 lbf-ft. (ver página 130)» con fuentes p.125/84/499/130/487/103 (~13 s en contenedor con GPU de hp: 82 % qwen en GPU, bge-m3 en CPU). Idempotencia de re-ingesta cubierta por tests con Chroma real en tmp; doble ingesta real pendiente
@@ -193,7 +193,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-09 | Extracción **híbrida**: texto con PyMuPDF + tablas con pdfplumber; bboxes de tabla sin conversión | ✅ | pdfplumber entrelazaba líneas base de columnas izq/der en páginas a dos columnas (p.116); PyMuPDF agrupa por bloques y respeta el orden de lectura (verificado en p.116/121/144/191). Ambas librerías usan origen arriba-izquierda en puntos PDF → mismo sistema de coordenadas, sin *y-flip* |
 | D-10 | **Entrega/despliegue en contenedor**: imagen `manual-taller-moto-rag` construida por los workflows (Dockerfile en el repo); en el Lenovo sólo vive `proyectos/manual-taller-moto/docker-compose.yml`; PDF e índice en volúmenes Docker (`manual_data`, `chroma_data`); ejecución manual (`workflow_dispatch`) en runner **self-hosted `lenovo-moto`** con `docker compose run` (sin secretos, ver D-11) | ✅ | Separa desarrollo (Acer, tests con mocks) de ejecución real (Lenovo). `actions/setup-python` no ofrece 3.12 para Debian 13 y el Lenovo no tiene `pip`/`venv`; el contenedor da Python 3.12 exacto sin ensuciar el host. Chroma embebido en V1; volúmenes Docker en vez de ficheros sueltos. `workflow_dispatch` evita ejecuciones accidentales. `TELEGRAM_BOT_TOKEN` queda para F7 |
 
-| D-11 | **Sin AWS por defecto**: embeddings y chat con **Ollama en hp** (`bge-m3` 1024d; `qwen2.5:3b`) y `STORAGE_DRIVER=local` en volumen Docker; Bedrock/S3 quedan como alternativas configurables (`EMBEDDINGS_PROVIDER`, `LLM_PROVIDER`, `STORAGE_DRIVER`) | ✅ | Evita depender de credenciales/coste AWS (las claves disponibles no tenían permisos del proyecto). hp ya expone Ollama en Tailscale `100.98.68.66:11434`; GPU de hp parcialmente ocupada por `whisper.service` (~830 MiB) → modelos en CPU (`bge-m3` ~165 ms/texto; ingesta ~6 min). Cambiar de modelo/proveedor de embeddings obliga a reindexar |
+| D-11 | **Sin AWS por defecto**: embeddings y chat con **Ollama en hp** (`bge-m3` 1024d; `llama3.2:3b`) y `STORAGE_DRIVER=local` en volumen Docker; Bedrock/S3 quedan como alternativas configurables (`EMBEDDINGS_PROVIDER`, `LLM_PROVIDER`, `STORAGE_DRIVER`) | ✅ | Evita depender de credenciales/coste AWS (las claves disponibles no tenían permisos del proyecto). hp ya expone Ollama en Tailscale `100.98.68.66:11434`; GPU de hp parcialmente ocupada por `whisper.service` (~830 MiB) → modelos en CPU (`bge-m3` ~165 ms/texto; ingesta ~6 min). Cambiar de modelo/proveedor de embeddings obliga a reindexar. Chat `llama3.2:3b` por seguir mejor las instrucciones en español y no mezclar fragmentos (qwen2.5:3b fallaba); MMR `lambda=0.85` y `k=4` para priorizar relevancia |
 | D-12 | **Servicio 24/7**: servicio `bot` en `docker-compose.yml` con `restart: unless-stopped`, desplegado por `deploy.yml` (`workflow_dispatch`, runner `lenovo-moto`) con `docker compose up -d bot`; `TELEGRAM_BOT_TOKEN` desde GitHub Secrets inyectado por entorno al arrancar (no está en el compose ni en el repo) | ✅ | El bot debe quedar `Up` como cualquier servicio; Docker lo reinicia tras caídas/reboot. El token queda en la config del contenedor Docker en el host (no en un archivo del proyecto) |
 
 ---

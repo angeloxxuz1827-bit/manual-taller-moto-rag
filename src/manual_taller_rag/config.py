@@ -78,7 +78,7 @@ class Settings:
         default_factory=lambda: _env_int("OLLAMA_EMBED_NUM_GPU", 0)
     )
     ollama_chat_model: str = field(
-        default_factory=lambda: _env("OLLAMA_CHAT_MODEL", "qwen2.5:3b")
+        default_factory=lambda: _env("OLLAMA_CHAT_MODEL", "llama3.2:3b")
     )
     ollama_chat_num_ctx: int = field(
         default_factory=lambda: _env_int("OLLAMA_CHAT_NUM_CTX", 8192)
@@ -104,7 +104,8 @@ class Settings:
     chunk_overlap: int = field(default_factory=lambda: _env_int("CHUNK_OVERLAP", 150))
 
     # Retrieval (MMR)
-    retrieval_k: int = field(default_factory=lambda: _env_int("RETRIEVAL_K", 6))
+    # RETRIEVAL_K=4: menos fragmentos ruidosos; el 3B responde mas enfocado
+    retrieval_k: int = field(default_factory=lambda: _env_int("RETRIEVAL_K", 4))
     mmr_fetch_k: int = field(default_factory=lambda: _env_int("MMR_FETCH_K", 20))
     # MMR: priorizar relevancia (0.85) evita colar fragmentos de otro tema
     mmr_lambda_mult: float = field(
