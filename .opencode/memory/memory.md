@@ -96,3 +96,9 @@ Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en c
 - Workflow `deploy.yml` (`workflow_dispatch` en `lenovo-moto`): sincroniza compose, construye imagen y `docker compose up -d --no-deps --force-recreate bot`.
 - Secreto `TELEGRAM_BOT_TOKEN` subido a GitHub Secrets desde `.env` por stdin. Despliegue OK (`50898440246`): `manual-taller-moto-bot-1` **Up**, `restart=unless-stopped`, log «Bot conectado: @Rag_Moto_Agent_Bot». Suite: `56 passed, 5 skipped`.
 - Pendiente: confirmar respuesta real en Telegram; restringir chat (usar `/id` y secreto `TELEGRAM_ALLOWED_CHAT_IDS`); memoria F6; actualizar SPECS F7 a ✅ tras prueba.
+
+### Ajuste de calidad RAG (2026-12-21, commits `4d2fde4`, `78c566d`)
+
+- **Problema**: qwen2.5:3b daba respuestas sin sentido (bujía → palanca de cambios; ABS → no encontrado) por MMR λ=0.5 (colaba fragmentos ajenos) y poca fidelidad del 3B al contexto.
+- **Cambios**: `MMR_LAMBDA_MULT=0.85` (relevancia) y `RETRIEVAL_K=4`; chat por defecto **`llama3.2:3b`** (ya en hp, ~71 % GPU con bge-m3 en CPU, respuestas 4–15 s en caliente; primera tras inactividad ~30–40 s por carga). Prompt: ignorar fragmentos ajenos. `TELEGRAM_ALLOWED_CHAT_IDS=2128160911` en GitHub Secrets (solo el chat del dueño).
+- **Verificado directo**: bujía → pasos correctos (p.226/230/229); llanta trasera → pasos resumidos (p.294); ABS → «Sí, la GSX250F tiene frenos ABS»; ET → 9,0 N·m; perno cubierta → 5.5/0.56/4.05; ISC → 5.0/0.51/3.70. Suite 57 passed, 5 skipped. Bot redesplegado (`deploy.yml`).
