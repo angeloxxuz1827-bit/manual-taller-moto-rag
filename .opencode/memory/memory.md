@@ -109,3 +109,9 @@ Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en c
 - `retrieval/bm25.py`: BM25 en Python puro (tokenizador sin acentos + stopwords, conserva códigos). `vectorstore/chroma.py`: `mmr_search` híbrido = densa (Chroma `query`) + BM25 → **RRF** → **MMR** con relevancia RRF normalizada y embeddings ya guardados (no re-embebe); `HYBRID_SEARCH=false` vuelve al MMR vectorial. Cache BM25 se invalida en `add_documents`/`delete_all`.
 - `generation/prompts.py`: regla de subsecciones (si hay «Inspección…» y «Ajuste…», usar solo la que corresponde a la pregunta).
 - Tests: `tests/test_bm25.py` + casos híbridos en `tests/test_vectorstore.py`; suite **66 passed, 5 skipped**.
+
+### Verificación híbrido + orden de contexto (2026-12-21, commit `9e44118`)
+
+- `construir_contexto` ordena por `(page, chunk_index)`: en #13 los pasos 1-2 están al final de p.308 y 3-6 al inicio de p.309; en orden de manual llama3.2:3b los une y ya no mezcla la inspección de longitud.
+- Verificado directo: #13 → pasos correctos 1-6 (p.309/308/36); #15 → ahora incluye p.74 y cita DTC P0105/P0107 (C13), circuito del sensor IAP (redacción algo imprecisa: dice «sensor de inyección de aire»); HO2 sigue correcto (25/2.5/18.5). Suite **66 passed, 5 skipped**; deploy `50911320038` OK.
+- `HYBRID_SEARCH=false` en compose/.env revierte a dense+MMR si hiciera falta.
