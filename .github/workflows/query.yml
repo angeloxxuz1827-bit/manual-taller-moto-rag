@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   consulta:
+    # Runner self-hosted del Lenovo; ejecución en contenedor python:3.12-slim
+    # (ver ingest.yml). Credenciales AWS desde GitHub Secrets, sólo por entorno.
     runs-on: [self-hosted, lenovo-moto]
     timeout-minutes: 15
 
@@ -41,21 +43,10 @@ jobs:
       MMR_FETCH_K: "20"
       MMR_LAMBDA_MULT: "0.5"
 
-      CHROMA_PERSIST_DIR: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/runtime/.chroma
+      RUNTIME_DIR: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/runtime
 
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements.txt
-
-      - name: Instalar dependencias
-        run: |
-          python -m pip install -r requirements.txt
-          python -m pip install -e .
 
       - name: Consultar el índice
         env:
@@ -63,26 +54,32 @@ jobs:
           USAR_LLM: ${{ inputs.usar_llm }}
         run: |
           set -euo pipefail
-          if [ "$USAR_LLM" = "true" ]; then
-            python -m manual_taller_rag.interfaces.cli "$PREGUNTA" | tee respuesta.txt
-          else
-            python - "$PREGUNTA" > respuesta.txt <<'PY'
-          import sys
-          from manual_taller_rag.config import build_rag
-          from manual_taller_rag.interfaces.cli import _formatar_fuentes
-
-          pregunta = sys.argv[1]
-          rag = build_rag()
-          chunks = rag.search(pregunta)
-          for i, chunk in enumerate(chunks, start=1):
-              meta = chunk.metadata
-              print(f"[{i}] p.{meta.get('page', '?')} ({meta.get('kind', '?')})")
-              print(chunk.page_content)
-              print()
-          print(f"Fuentes: {_formatar_fuentes(chunks)}")
-          PY
-            cat respuesta.txt
-          fi
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e PYTHONUNBUFFERED -e PYTHONIOENCODING \
+            -e AWS_REGION -e AWS_DEFAULT_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+            -e VECTORSTORE_DRIVER -e BEDROCK_CHAT_MODEL_ID -e BEDROCK_EMBED_MODEL_ID -e EMBEDDINGS_DIMENSIONS \
+            -e RETRIEVAL_K -e MMR_FETCH_K -e MMR_LAMBDA_MULT \
+            -e CHROMA_PERSIST_DIR=/runtime/.chroma \
+            -e PIP_CACHE_DIR=/runtime/.pip-cache \
+            -e ANONYMIZED_TELEMETRY=FALSE \
+            -e PREGUNTA -e USAR_LLM \
+            -v "$GITHUB_WORKSPACE:/app" \
+            -v "$RUNTIME_DIR:/runtime" \
+            -w /app \
+            python:3.12-slim bash -ec '
+              if [ ! -x /runtime/.venv-container/bin/python ]; then
+                python -m venv /runtime/.venv-container
+              fi
+              /runtime/.venv-container/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
+              /runtime/.venv-container/bin/pip install --quiet --disable-pip-version-check --no-deps -e .
+              if [ "$USAR_LLM" = "true" ]; then
+                /runtime/.venv-container/bin/python -m manual_taller_rag.interfaces.cli "$PREGUNTA"
+              else
+                /runtime/.venv-container/bin/python scripts/search.py "$PREGUNTA"
+              fi
+            ' | tee respuesta.txt
 
           {
             echo '### Respuesta'
