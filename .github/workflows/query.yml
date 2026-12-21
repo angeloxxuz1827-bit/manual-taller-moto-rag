@@ -1,0 +1,91 @@
+name: Consulta al manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      pregunta:
+        description: "Pregunta sobre el manual (se responde en español con citas)"
+        required: true
+        type: string
+      usar_llm:
+        description: "False = solo mostrar fragmentos recuperados (sin invocar al LLM)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consulta-manual
+  cancel-in-progress: false
+
+jobs:
+  consulta:
+    runs-on: [self-hosted, lenovo-moto]
+    timeout-minutes: 15
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONIOENCODING: utf-8
+
+      AWS_REGION: us-east-2
+      AWS_DEFAULT_REGION: us-east-2
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      VECTORSTORE_DRIVER: chroma
+      BEDROCK_CHAT_MODEL_ID: anthropic.claude-haiku-4-5-20251001-v1:0
+      BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
+      EMBEDDINGS_DIMENSIONS: "1024"
+      RETRIEVAL_K: "6"
+      MMR_FETCH_K: "20"
+      MMR_LAMBDA_MULT: "0.5"
+
+      CHROMA_PERSIST_DIR: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/runtime/.chroma
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -e .
+
+      - name: Consultar el índice
+        env:
+          PREGUNTA: ${{ inputs.pregunta }}
+          USAR_LLM: ${{ inputs.usar_llm }}
+        run: |
+          set -euo pipefail
+          if [ "$USAR_LLM" = "true" ]; then
+            python -m manual_taller_rag.interfaces.cli "$PREGUNTA" | tee respuesta.txt
+          else
+            python - "$PREGUNTA" > respuesta.txt <<'PY'
+          import sys
+          from manual_taller_rag.config import build_rag
+          from manual_taller_rag.interfaces.cli import _formatar_fuentes
+
+          pregunta = sys.argv[1]
+          rag = build_rag()
+          chunks = rag.search(pregunta)
+          for i, chunk in enumerate(chunks, start=1):
+              meta = chunk.metadata
+              print(f"[{i}] p.{meta.get('page', '?')} ({meta.get('kind', '?')})")
+              print(chunk.page_content)
+              print()
+          print(f"Fuentes: {_formatar_fuentes(chunks)}")
+          PY
+            cat respuesta.txt
+          fi
+
+          {
+            echo '### Respuesta'
+            echo
+            cat respuesta.txt
+          } >> "$GITHUB_STEP_SUMMARY"

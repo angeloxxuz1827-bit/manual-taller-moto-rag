@@ -13,9 +13,16 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from manual_taller_rag.embeddings.base import EmbeddingsPort
+from manual_taller_rag.embeddings.bedrock_titan import BedrockTitanEmbeddings
+from manual_taller_rag.generation.llm import construir_llm
+from manual_taller_rag.rag import ManualTallerRAG
+from manual_taller_rag.retrieval.retriever import MMRRetriever
 from manual_taller_rag.storage.base import StoragePort
 from manual_taller_rag.storage.local import LocalStorage
 from manual_taller_rag.storage.s3 import S3Storage
+from manual_taller_rag.vectorstore.base import VectorStorePort
+from manual_taller_rag.vectorstore.chroma import ChromaVectorStore
 
 #: Raíz del repo: ``src/manual_taller_rag/config.py`` → sube 3 niveles.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -105,3 +112,41 @@ def get_storage(settings: Settings | None = None) -> StoragePort:
     raise ValueError(
         f"STORAGE_DRIVER desconocido: {cfg.storage_driver!r} (esperado 'local' o 's3')"
     )
+
+
+def get_embeddings(settings: Settings | None = None) -> EmbeddingsPort:
+    """Devuelve el adaptador de embeddings (Bedrock Titan v2, 1024d)."""
+    cfg = settings if settings is not None else load_settings()
+    return BedrockTitanEmbeddings(
+        model_id=cfg.bedrock_embed_model_id,
+        region=cfg.aws_region,
+        dimensions=cfg.embeddings_dimensions,
+    )
+
+
+def get_vectorstore(
+    settings: Settings | None = None, embeddings: EmbeddingsPort | None = None
+) -> VectorStorePort:
+    """Devuelve el adaptador de vector store indicado por ``VECTORSTORE_DRIVER``."""
+    cfg = settings if settings is not None else load_settings()
+    emb = embeddings if embeddings is not None else get_embeddings(cfg)
+    if cfg.vectorstore_driver == "chroma":
+        return ChromaVectorStore(persist_dir=cfg.chroma_persist_dir, embeddings=emb)
+    if cfg.vectorstore_driver == "supabase":
+        raise NotImplementedError(
+            "Supabase pgvector es la Fase 10: usa VECTORSTORE_DRIVER=chroma en V1"
+        )
+    raise ValueError(
+        f"VECTORSTORE_DRIVER desconocido: {cfg.vectorstore_driver!r} (esperado 'chroma')"
+    )
+
+
+def build_rag(settings: Settings | None = None) -> ManualTallerRAG:
+    """Construye la cadena RAG completa (retriever MMR + LLM) según ``.env``."""
+    cfg = settings if settings is not None else load_settings()
+    store = get_vectorstore(cfg)
+    retriever = MMRRetriever(
+        store, k=cfg.retrieval_k, fetch_k=cfg.mmr_fetch_k, lambda_mult=cfg.mmr_lambda_mult
+    )
+    llm = construir_llm(model_id=cfg.bedrock_chat_model_id, region=cfg.aws_region)
+    return ManualTallerRAG(retriever, llm)
