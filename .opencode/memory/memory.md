@@ -51,6 +51,16 @@ Ver checklist completo en `docs/SPECS.md`. **F0–F3 completadas (2026-10-22)**:
 
 ## Próxima acción
 
-1. **Fase 3 commiteada** (`715a01b`, 2026-10-22): fix de IDs verificado sobre el documento completo (2017 chunks, 0 duplicados) y `scripts/preview_chunks.py` disponible para explorar chunks.
-2. **Fase 4** ⬜ *pendiente de aprobación del usuario*: embeddings Bedrock (Titan v2, 1024d) + `vectorstore/chroma.py` + `scripts/ingest.py` idempotente — implica llamadas reales a Bedrock (coste pequeño, ~2000 embeddings).
-3. Vigilar en F5 la calidad de las **1031 tablas** (mediana 75 chars: muchos fragmentos pequeños) con el set de evals.
+Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en contenedor; bloqueada sólo por las credenciales AWS (IAM `job-agent-bedrock` sin permisos de S3 ni de Bedrock para los modelos del proyecto). Tras actualizar `.env` y GitHub Secrets: relanzar `ingest.yml` → verificar índice → `query.yml`. En F5, vigilar la calidad de las **1031 tablas** (mediana 75 chars) con el set de evals.
+
+## Estado 2026-12-21 — F4 + demo RAG en contenedor (bloqueado por permisos AWS)
+
+- **Código F4 + adelanto demo** (commits `712039c`, `12b2141`, `fcbcd4d`, `810d55f` en `main`): embeddings Titan v2 (puerto + adaptador), Chroma (upsert idempotente por ID, MMR), pipeline `run_ingest`, `scripts/ingest.py`, `scripts/search.py`, retriever MMR, prompt español con citas, LLM Bedrock, `rag.py`, `interfaces/cli.py`, fábricas `get_embeddings`/`get_vectorstore`/`build_rag`. Tests herméticos: `38 passed, 5 skipped` (42 passed, 1 skipped con `RUN_PDF_TESTS=1`).
+- **Despliegue (D-10)**: repo público `angeloxxuz1827-bit/manual-taller-moto-rag`; runner self-hosted `lenovo-moto` online en Lenovo (`proyectos/manual-taller-moto/actions-runner/`). Secretos AWS en GitHub Secrets (subir con scope `workflow` para push de workflows; `gh auth refresh -s workflow`).
+- **Contenedor (F8 adelantada)**: `Dockerfile` (`python:3.12-slim`, usuario `appuser`, pip con `PIP_DEFAULT_TIMEOUT=120`/`PIP_RETRIES=10`) + `docker-compose.yml` (servicio `app`; volúmenes Docker `manual-taller-moto_manual_data` y `manual-taller-moto_chroma_data`). En el Lenovo sólo viven `proyectos/manual-taller-moto/{docker-compose.yml,actions-runner/}`; el PDF está dentro del volumen `manual_data` (SHA-256 verificado) y se eliminó `runtime/`. Workflows: `ci.yml` (tests + build imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en `lenovo-moto`: construyen imagen, sincronizan compose y ejecutan `docker compose run` pasando credenciales desde GitHub Secrets con `-e VAR`). Imagen construida OK en Lenovo (1.25 GB); compose arrancó el contenedor.
+- **Bloqueo actual (credenciales AWS incorrectas)**: las claves de `.env` y GitHub Secrets son del IAM `job-agent-bedrock` (cuenta 610433739351), que NO tiene permisos:
+  - S3 bucket `manual-taller-moto-rag-610433739351`: `head_object`/`head_bucket` 403, `list_objects_v2` AccessDenied → falta `s3:ListBucket` + `s3:GetObject`/`s3:PutObject`.
+  - Bedrock: `InvokeModel` denegado en `amazon.titan-embed-text-v2:0` y `anthropic.claude-haiku-4-5-20251001-v1:0` (AccessDeniedException).
+  - No se escribió nada en S3 (falló en `HeadObject` antes de subir).
+- **Siguiente**: usuario edita `.env` con claves de un IAM con esos permisos (p. ej. `vscode-dev` usado en F1, o ampliar política) → actualizar GitHub Secrets con `gh secret set` por stdin → relanzar `ingest.yml` (workflow_dispatch) → verificar índice en volumen → `query.yml` con pregunta real. Sin credenciales en el Lenovo ni en el repo.
+- **Pendiente de seguridad (repo público)**: configurar en GitHub Settings → Actions aprobación de fork-PRs y/o Environment con revisor; el CI de PR corre en `ubuntu-latest` y los workflows self-hosted sólo se disparan con `workflow_dispatch`.
