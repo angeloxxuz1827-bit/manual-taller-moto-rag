@@ -74,6 +74,9 @@ class Settings:
         default_factory=lambda: _env("OLLAMA_BASE_URL", "http://100.98.68.66:11434")
     )
     ollama_embed_model: str = field(default_factory=lambda: _env("OLLAMA_EMBED_MODEL", "bge-m3"))
+    ollama_embed_num_gpu: int = field(
+        default_factory=lambda: _env_int("OLLAMA_EMBED_NUM_GPU", 0)
+    )
     ollama_chat_model: str = field(
         default_factory=lambda: _env("OLLAMA_CHAT_MODEL", "qwen2.5:3b")
     )
@@ -133,7 +136,9 @@ def get_embeddings(settings: Settings | None = None) -> EmbeddingsPort:
     cfg = settings if settings is not None else load_settings()
     if cfg.embeddings_provider == "ollama":
         return OllamaEmbeddingsAdapter(
-            base_url=cfg.ollama_base_url, model=cfg.ollama_embed_model
+            base_url=cfg.ollama_base_url,
+            model=cfg.ollama_embed_model,
+            num_gpu=cfg.ollama_embed_num_gpu,
         )
     if cfg.embeddings_provider == "bedrock":
         return BedrockTitanEmbeddings(

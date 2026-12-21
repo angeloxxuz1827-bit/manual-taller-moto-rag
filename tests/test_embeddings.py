@@ -69,6 +69,12 @@ def test_ollama_adapter_lotea_y_delega() -> None:
     assert adapter.embed_query("hola") == [4.0, 0.0]
 
 
+def test_ollama_adapter_por_defecto_en_cpu() -> None:
+    """Por defecto el embedding va en CPU para convivir con el LLM en la GPU."""
+    adapter = OllamaEmbeddingsAdapter(base_url="http://localhost:11434", model="bge-m3")
+    assert adapter._modelo._default_params["num_gpu"] == 0  # type: ignore[attr-defined]
+
+
 def test_config_elige_proveedor_ollama() -> None:
     emb = get_embeddings(Settings(embeddings_provider="ollama"))
     assert isinstance(emb, OllamaEmbeddingsAdapter)

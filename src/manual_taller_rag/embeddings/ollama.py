@@ -16,10 +16,22 @@ from manual_taller_rag.embeddings.base import EmbeddingsPort
 
 
 class OllamaEmbeddingsAdapter(EmbeddingsPort):
-    """Embeddings contra un servidor Ollama externo (bge-m3, 1024d)."""
+    """Embeddings contra un servidor Ollama externo (bge-m3, 1024d).
 
-    def __init__(self, *, base_url: str, model: str, batch_size: int = 64) -> None:
-        self._modelo = OllamaEmbeddings(base_url=base_url, model=model)
+    ``num_gpu=0`` (por defecto) ejecuta el modelo de embeddings en CPU: así
+    conviven cargados bge-m3 y el LLM en la GPU de hp (p. ej. qwen2.5:3b) y
+    las consultas no pagan recargas de modelo.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        batch_size: int = 64,
+        num_gpu: int | None = 0,
+    ) -> None:
+        self._modelo = OllamaEmbeddings(base_url=base_url, model=model, num_gpu=num_gpu)
         self._batch_size = max(1, batch_size)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:

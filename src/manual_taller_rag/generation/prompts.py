@@ -15,9 +15,10 @@ PLANTILLA_RESPUESTA = ChatPromptTemplate.from_messages(
             "de forma breve y práctica, usando EXCLUSIVAMENTE el contexto del manual de taller "
             "entregado. Cuando una tabla tenga columnas con unidades (p. ej. «Par de apriete "
             "(N·m)», «(kgf-m)», «(lbf-ft)»), copia cada valor tal cual de su columna, sin "
-            "convertir ni intercambiar unidades. Cita la página usada en el formato (p. 130) "
-            "justo tras la frase o dato que la respalda. Si el contexto no contiene la "
-            "respuesta, dilo claramente con la frase exacta "
+            "convertir ni intercambiar unidades. Cita la página que indica la cabecera del "
+            "fragmento («página 130» → «(p. 130)») justo tras la frase o dato que la "
+            "respalda; no cites las referencias internas del manual como «→(Página 1C-7)». "
+            "Si el contexto no contiene la respuesta, dilo claramente con la frase exacta "
             "\"No encuentro esa información en el manual\" y no inventes datos.",
         ),
         (
