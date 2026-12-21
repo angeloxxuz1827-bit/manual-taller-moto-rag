@@ -48,8 +48,10 @@ def test_construir_contexto_cita_paginas_y_tipos() -> None:
         Document(page_content="Ajuste del huelgo.", metadata={"page": 116, "kind": "text"}),
     ]
     contexto = construir_contexto(docs)
-    assert "[Fragmento 1 — página 130 (tabla)]" in contexto
-    assert "[Fragmento 2 — página 116 (texto)]" in contexto
+    # Se ordena por página (orden del manual) para mantener contiguos los pasos
+    assert "[Fragmento 1 — página 116 (texto)]" in contexto
+    assert "[Fragmento 2 — página 130 (tabla)]" in contexto
+    assert contexto.index("página 116") < contexto.index("página 130")
     assert "Perno de la cubierta: 5.5 N.m." in contexto
 
 

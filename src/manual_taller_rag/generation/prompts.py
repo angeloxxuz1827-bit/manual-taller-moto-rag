@@ -114,9 +114,21 @@ def _formatear_tabla(markdown: str) -> str:
 
 
 def construir_contexto(chunks: list[Document]) -> str:
-    """Serializa los chunks recuperados con su página como fuente visible."""
+    """Serializa los chunks con su página; en orden de manual (página y ordinal).
+
+    Ordenar por página/chunk_index mantiene contiguos los procedimientos que
+    ocupan varios fragmentos o páginas (p. ej. pasos 1-2 al final de p.308 y
+    3-6 al inicio de p.309) y evita que el modelo mezcle subsecciones.
+    """
+    ordenados = sorted(
+        chunks,
+        key=lambda c: (
+            int(c.metadata.get("page") or 0),
+            int(c.metadata.get("chunk_index") or 0),
+        ),
+    )
     partes: list[str] = []
-    for i, chunk in enumerate(chunks, start=1):
+    for i, chunk in enumerate(ordenados, start=1):
         meta = chunk.metadata
         es_tabla = meta.get("kind") == "table"
         tipo = "tabla" if es_tabla else "texto"
