@@ -27,7 +27,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | Retrieval | **MMR** | `k`, `fetch_k`, `lambda_mult` configurables |
 | Citas | **Sí: página/capítulo** | Requiere metadata en chunks |
 | Memoria | **Historial de N turnos/usuario** | N inicial = 6 (configurable) |
-| Interfaz | **Telegram vía adaptador** sobre la librería propia del usuario | El núcleo no depende de Telegram |
+| Interfaz | **Telegram vía API HTTP oficial** (long polling, adaptador propio, D-06) | El núcleo no depende de Telegram |
 | Dependencias | **pip + requirements.txt** | No uv/poetry |
 | Docker | **Sí, desde el inicio** (`docker-compose`) | Preparado para EC2 |
 | Git | **Init + commits por etapa** | Siempre con aprobación explícita |
@@ -151,10 +151,12 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ⬜ `rag.py`: orquestación retrieval → respuesta con fuentes
 - **Criterio**: toda respuesta cita página/capítulo; "¿y el par 2?" resuelve con el contexto previo.
 
-### Fase 7 — Interfaces (CLI + Telegram)
+### Fase 7 — Interfaces (CLI + Telegram) 🚧 (código listo; falta desplegar con token)
 
-- ⬜ `interfaces/cli.py`: REPL local para pruebas sin Telegram
-- ⬜ `interfaces/telegram_adapter.py`: traduce la **librería propia del usuario** (a cargar en el proyecto) al núcleo RAG; manejo de errores y rate limits básicos
+- ✅ `interfaces/cli.py`: CLI y REPL local para pruebas sin Telegram
+- ✅ `interfaces/telegram_adapter.py`: bot por **API HTTP oficial de Telegram** (long polling, `urllib` sin dependencias extra); comandos `/start`, `/ayuda`, `/id`; respuestas con `Fuentes: …`; troceo de mensajes >4000 chars; filtro opcional `TELEGRAM_ALLOWED_CHAT_IDS`; reintentos ante errores de red
+- ✅ Servicio `bot` en `docker-compose.yml` (`restart: unless-stopped`) y workflow `deploy.yml` (`workflow_dispatch`) que construye la imagen y ejecuta `docker compose up -d bot` en el Lenovo con el token desde GitHub Secrets
+- ⬜ Desplegar con `TELEGRAM_BOT_TOKEN` (secreto) y verificar respuesta real en Telegram
 - **Criterio**: el bot responde en Telegram usando el RAG completo.
 
 ### Fase 8 — Docker 🚧 (Dockerfile + compose adelantados)
@@ -185,13 +187,14 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-03 | Umbral de similitud para responder "no lo sé" | ⬜ | Definir tras métricas de F5 |
 | D-04 | Formato de tabla dentro de los chunks | ✅ | **Markdown** (`_tabla_a_markdown`: escape de `|`, filas rellenadas) |
 | D-05 | Set de queries de evaluación y umbral | ⬜ | Se define en F5 con el PDF indexado |
-| D-06 | Cómo carga el usuario su librería de Telegram al proyecto | ⬜ | Condiciona el contrato de `telegram_adapter.py` (F7) |
+| D-06 | Interfaz Telegram: **API HTTP oficial** (Bot API, long polling) con adaptador propio en `interfaces/telegram_adapter.py` (`urllib`, sin librería externa) | ✅ | Evita depender de una librería de terceros; el núcleo sigue sin conocer Telegram. Token solo por entorno (`TELEGRAM_BOT_TOKEN`) |
 | D-07 | Estrategia de despliegue en EC2 (systemd vs compose) | 🔮 | Se decide en F9 |
 | D-08 | Motor de extracción: **pdfplumber único** (texto+tablas); PyMuPDF solo en tests/diagnóstico | ⚠️ | Parcialmente superada por D-09: pdfplumber sigue para **tablas** (PyMuPDF `find_tables` 2.0 = 5–8 s/pág sin caché, 0 detecciones; pdfplumber ~0,1 s/pág y detecta tablas en 402/626 páginas); el **texto** pasó a PyMuPDF |
 | D-09 | Extracción **híbrida**: texto con PyMuPDF + tablas con pdfplumber; bboxes de tabla sin conversión | ✅ | pdfplumber entrelazaba líneas base de columnas izq/der en páginas a dos columnas (p.116); PyMuPDF agrupa por bloques y respeta el orden de lectura (verificado en p.116/121/144/191). Ambas librerías usan origen arriba-izquierda en puntos PDF → mismo sistema de coordenadas, sin *y-flip* |
 | D-10 | **Entrega/despliegue en contenedor**: imagen `manual-taller-moto-rag` construida por los workflows (Dockerfile en el repo); en el Lenovo sólo vive `proyectos/manual-taller-moto/docker-compose.yml`; PDF e índice en volúmenes Docker (`manual_data`, `chroma_data`); ejecución manual (`workflow_dispatch`) en runner **self-hosted `lenovo-moto`** con `docker compose run` (sin secretos, ver D-11) | ✅ | Separa desarrollo (Acer, tests con mocks) de ejecución real (Lenovo). `actions/setup-python` no ofrece 3.12 para Debian 13 y el Lenovo no tiene `pip`/`venv`; el contenedor da Python 3.12 exacto sin ensuciar el host. Chroma embebido en V1; volúmenes Docker en vez de ficheros sueltos. `workflow_dispatch` evita ejecuciones accidentales. `TELEGRAM_BOT_TOKEN` queda para F7 |
 
 | D-11 | **Sin AWS por defecto**: embeddings y chat con **Ollama en hp** (`bge-m3` 1024d; `qwen2.5:3b`) y `STORAGE_DRIVER=local` en volumen Docker; Bedrock/S3 quedan como alternativas configurables (`EMBEDDINGS_PROVIDER`, `LLM_PROVIDER`, `STORAGE_DRIVER`) | ✅ | Evita depender de credenciales/coste AWS (las claves disponibles no tenían permisos del proyecto). hp ya expone Ollama en Tailscale `100.98.68.66:11434`; GPU de hp parcialmente ocupada por `whisper.service` (~830 MiB) → modelos en CPU (`bge-m3` ~165 ms/texto; ingesta ~6 min). Cambiar de modelo/proveedor de embeddings obliga a reindexar |
+| D-12 | **Servicio 24/7**: servicio `bot` en `docker-compose.yml` con `restart: unless-stopped`, desplegado por `deploy.yml` (`workflow_dispatch`, runner `lenovo-moto`) con `docker compose up -d bot`; `TELEGRAM_BOT_TOKEN` desde GitHub Secrets inyectado por entorno al arrancar (no está en el compose ni en el repo) | ✅ | El bot debe quedar `Up` como cualquier servicio; Docker lo reinicia tras caídas/reboot. El token queda en la config del contenedor Docker en el host (no en un archivo del proyecto) |
 
 ---
 

@@ -113,6 +113,9 @@ class Settings:
 
     # Telegram / general
     telegram_bot_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN", ""))
+    telegram_allowed_chat_ids: str = field(
+        default_factory=lambda: _env("TELEGRAM_ALLOWED_CHAT_IDS", "")
+    )
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
 
 
