@@ -17,71 +17,35 @@ concurrency:
 
 jobs:
   ingesta:
-    # Runner self-hosted del Lenovo (etiqueta lenovo-moto). El trabajo corre
-    # dentro de un contenedor python:3.12-slim (Debian 13 no tiene build de
-    # setup-python 3.12). Las credenciales AWS vienen de GitHub Secrets y se
-    # pasan al contenedor por entorno, sin escribirlas a disco.
+    # Runner self-hosted del Lenovo. Construye la imagen desde el checkout y la
+    # ejecuta con docker compose (sólo el compose vive en el servidor). Las
+    # credenciales AWS se pasan al contenedor desde GitHub Secrets.
     runs-on: [self-hosted, lenovo-moto]
     timeout-minutes: 60
 
     env:
-      PYTHONUNBUFFERED: "1"
-      PYTHONIOENCODING: utf-8
-
-      AWS_REGION: us-east-2
-      AWS_DEFAULT_REGION: us-east-2
+      COMPOSE_FILE: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/docker-compose.yml
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-
-      STORAGE_DRIVER: s3
-      S3_BUCKET: manual-taller-moto-rag-610433739351
-
-      VECTORSTORE_DRIVER: chroma
-      BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
-      EMBEDDINGS_DIMENSIONS: "1024"
-
-      CHUNK_SIZE: "1200"
-      CHUNK_OVERLAP: "150"
-
-      # Raíz estable del Lenovo (fuera del checkout del runner)
-      RUNTIME_DIR: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/runtime
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Comprobar el PDF en runtime
-        run: test -f "$RUNTIME_DIR/data/GSX_GIXXER250.pdf"
+      - name: Sincronizar docker-compose.yml en el servidor
+        run: install -m 644 docker-compose.yml "$COMPOSE_FILE"
 
-      - name: Ingesta (S3 + extracción + embeddings + Chroma)
+      - name: Construir la imagen
+        run: docker build -t manual-taller-moto-rag:latest .
+
+      - name: Ingesta (extracción + embeddings + Chroma)
         env:
           SUBIR_S3: ${{ inputs.subir_s3 }}
         run: |
           set -euo pipefail
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -e PYTHONUNBUFFERED -e PYTHONIOENCODING \
-            -e AWS_REGION -e AWS_DEFAULT_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
-            -e STORAGE_DRIVER -e S3_BUCKET \
-            -e VECTORSTORE_DRIVER -e BEDROCK_EMBED_MODEL_ID -e EMBEDDINGS_DIMENSIONS \
-            -e CHUNK_SIZE -e CHUNK_OVERLAP \
-            -e LOCAL_DATA_DIR=/runtime/data \
-            -e CHROMA_PERSIST_DIR=/runtime/.chroma \
-            -e PIP_CACHE_DIR=/runtime/.pip-cache \
-            -e ANONYMIZED_TELEMETRY=FALSE \
-            -e SUBIR_S3 \
-            -v "$GITHUB_WORKSPACE:/app" \
-            -v "$RUNTIME_DIR:/runtime" \
-            -w /app \
-            python:3.12-slim bash -ec '
-              if [ ! -x /runtime/.venv-container/bin/python ]; then
-                python -m venv /runtime/.venv-container
-              fi
-              /runtime/.venv-container/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
-              /runtime/.venv-container/bin/pip install --quiet --disable-pip-version-check --no-deps -e .
-              if [ "$SUBIR_S3" = "true" ]; then
-                /runtime/.venv-container/bin/python scripts/ingest.py --file /runtime/data/GSX_GIXXER250.pdf
-              else
-                /runtime/.venv-container/bin/python scripts/ingest.py --file /runtime/data/GSX_GIXXER250.pdf --sin-s3
-              fi
-            '
+          opts=(-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY)
+          if [ "$SUBIR_S3" != "true" ]; then
+            opts+=(-e STORAGE_DRIVER=local)
+          fi
+          docker compose -f "$COMPOSE_FILE" run --rm -T \
+            "${opts[@]}" \
+            app scripts/ingest.py --file /runtime/data/GSX_GIXXER250.pdf

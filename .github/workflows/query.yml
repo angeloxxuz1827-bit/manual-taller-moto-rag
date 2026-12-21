@@ -21,32 +21,23 @@ concurrency:
 
 jobs:
   consulta:
-    # Runner self-hosted del Lenovo; ejecución en contenedor python:3.12-slim
-    # (ver ingest.yml). Credenciales AWS desde GitHub Secrets, sólo por entorno.
+    # Runner self-hosted del Lenovo; imagen + docker compose (ver ingest.yml).
     runs-on: [self-hosted, lenovo-moto]
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     env:
-      PYTHONUNBUFFERED: "1"
-      PYTHONIOENCODING: utf-8
-
-      AWS_REGION: us-east-2
-      AWS_DEFAULT_REGION: us-east-2
+      COMPOSE_FILE: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/docker-compose.yml
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
-      VECTORSTORE_DRIVER: chroma
-      BEDROCK_CHAT_MODEL_ID: anthropic.claude-haiku-4-5-20251001-v1:0
-      BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
-      EMBEDDINGS_DIMENSIONS: "1024"
-      RETRIEVAL_K: "6"
-      MMR_FETCH_K: "20"
-      MMR_LAMBDA_MULT: "0.5"
-
-      RUNTIME_DIR: /home/angel-lenovo-debian/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/runtime
-
     steps:
       - uses: actions/checkout@v4
+
+      - name: Sincronizar docker-compose.yml en el servidor
+        run: install -m 644 docker-compose.yml "$COMPOSE_FILE"
+
+      - name: Construir la imagen
+        run: docker build -t manual-taller-moto-rag:latest .
 
       - name: Consultar el índice
         env:
@@ -54,33 +45,12 @@ jobs:
           USAR_LLM: ${{ inputs.usar_llm }}
         run: |
           set -euo pipefail
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -e PYTHONUNBUFFERED -e PYTHONIOENCODING \
-            -e AWS_REGION -e AWS_DEFAULT_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
-            -e VECTORSTORE_DRIVER -e BEDROCK_CHAT_MODEL_ID -e BEDROCK_EMBED_MODEL_ID -e EMBEDDINGS_DIMENSIONS \
-            -e RETRIEVAL_K -e MMR_FETCH_K -e MMR_LAMBDA_MULT \
-            -e CHROMA_PERSIST_DIR=/runtime/.chroma \
-            -e PIP_CACHE_DIR=/runtime/.pip-cache \
-            -e ANONYMIZED_TELEMETRY=FALSE \
-            -e PREGUNTA -e USAR_LLM \
-            -v "$GITHUB_WORKSPACE:/app" \
-            -v "$RUNTIME_DIR:/runtime" \
-            -w /app \
-            python:3.12-slim bash -ec '
-              if [ ! -x /runtime/.venv-container/bin/python ]; then
-                python -m venv /runtime/.venv-container
-              fi
-              /runtime/.venv-container/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
-              /runtime/.venv-container/bin/pip install --quiet --disable-pip-version-check --no-deps -e .
-              if [ "$USAR_LLM" = "true" ]; then
-                /runtime/.venv-container/bin/python -m manual_taller_rag.interfaces.cli "$PREGUNTA"
-              else
-                /runtime/.venv-container/bin/python scripts/search.py "$PREGUNTA"
-              fi
-            ' | tee respuesta.txt
-
+          base=(docker compose -f "$COMPOSE_FILE" run --rm -T -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY app)
+          if [ "$USAR_LLM" = "true" ]; then
+            "${base[@]}" -m manual_taller_rag.interfaces.cli "$PREGUNTA" | tee respuesta.txt
+          else
+            "${base[@]}" scripts/search.py "$PREGUNTA" | tee respuesta.txt
+          fi
           {
             echo '### Respuesta'
             echo

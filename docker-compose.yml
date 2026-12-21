@@ -1,0 +1,41 @@
+# Despliegue del RAG del manual de taller (Lenovo, V1).
+#
+# En el servidor sólo vive este YAML: la imagen la construyen los workflows de
+# GitHub Actions desde el repo y los datos/índice están en volúmenes Docker
+# (no hay PDF ni .chroma en el host).
+#
+# Las credenciales AWS NO se escriben aquí: los workflows las pasan al
+# contenedor desde GitHub Secrets con `docker compose run -e ...`.
+name: manual-taller-moto
+
+services:
+  app:
+    image: manual-taller-moto-rag:latest
+    working_dir: /app
+    entrypoint: ["python"]
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONIOENCODING: utf-8
+      ANONYMIZED_TELEMETRY: "FALSE"
+      AWS_REGION: us-east-2
+      AWS_DEFAULT_REGION: us-east-2
+      STORAGE_DRIVER: s3
+      S3_BUCKET: manual-taller-moto-rag-610433739351
+      LOCAL_DATA_DIR: /runtime/data
+      VECTORSTORE_DRIVER: chroma
+      CHROMA_PERSIST_DIR: /runtime/.chroma
+      BEDROCK_CHAT_MODEL_ID: anthropic.claude-haiku-4-5-20251001-v1:0
+      BEDROCK_EMBED_MODEL_ID: amazon.titan-embed-text-v2:0
+      EMBEDDINGS_DIMENSIONS: "1024"
+      CHUNK_SIZE: "1200"
+      CHUNK_OVERLAP: "150"
+      RETRIEVAL_K: "6"
+      MMR_FETCH_K: "20"
+      MMR_LAMBDA_MULT: "0.5"
+    volumes:
+      - manual_data:/runtime/data
+      - chroma_data:/runtime/.chroma
+
+volumes:
+  manual_data:
+  chroma_data:

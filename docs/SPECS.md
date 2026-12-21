@@ -133,7 +133,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ `scripts/ingest.py` + `ingestion/pipeline.py` end-to-end: storage → extract → chunk → embed → index, **idempotente**
 - ✅ Adelanto mínimo de F5–F7 para el demo: `retrieval/retriever.py` (MMR), `generation/` (prompt + LLM), `rag.py` (respuesta con citas) e `interfaces/cli.py`
 - ✅ `config.py`: fábricas `get_embeddings()`, `get_vectorstore()` y `build_rag()`
-- ✅ Flujo de despliegue (D-10): `.github/workflows/ci.yml` (pytest en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto` con secretos AWS de GitHub, ejecutando en contenedor `python:3.12-slim` con venv persistente en `runtime/.venv-container`)
+- ✅ Flujo de despliegue (D-10 + F8 adelantada): `Dockerfile` + `docker-compose.yml` (imagen `manual-taller-moto-rag`, volúmenes Docker `manual_data` y `chroma_data`; en el Lenovo sólo vive el compose); workflows `ci.yml` (pytest + build de imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto`, construyen la imagen y ejecutan `docker compose run` con secretos AWS de GitHub pasados por entorno)
 - ⬜ **Criterio pendiente**: ejecutar la ingesta real en el runner y comprobar doble ejecución sin duplicados + búsqueda coherente. Tests herméticos: suite local en verde (mocks, sin AWS)
 
 ### Fase 5 — Retrieval + evaluación
@@ -156,9 +156,11 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ⬜ `interfaces/telegram_adapter.py`: traduce la **librería propia del usuario** (a cargar en el proyecto) al núcleo RAG; manejo de errores y rate limits básicos
 - **Criterio**: el bot responde en Telegram usando el RAG completo.
 
-### Fase 8 — Docker
+### Fase 8 — Docker 🚧 (Dockerfile + compose adelantados)
 
-- ⬜ `Dockerfile` + `docker-compose.yml` (servicio app; Chroma embebido en V1)
+- ✅ `Dockerfile` (`python:3.12-slim`, dependencias fijadas, usuario `appuser`, entrypoint `python`)
+- ✅ `docker-compose.yml` (servicio `app`; Chroma embebido en V1; datos en volúmenes Docker `manual_data` y `chroma_data`; sin secretos en el YAML)
+- ⬜ `docker compose up --build` levantando el bot/CLI como servicio (el bot llega en F7)
 - **Criterio**: `docker compose up --build` levanta el bot/CLI en una máquina limpia.
 
 ### Fase 9 — 🔮 Migración a EC2 (futuro)
@@ -186,7 +188,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-07 | Estrategia de despliegue en EC2 (systemd vs compose) | 🔮 | Se decide en F9 |
 | D-08 | Motor de extracción: **pdfplumber único** (texto+tablas); PyMuPDF solo en tests/diagnóstico | ⚠️ | Parcialmente superada por D-09: pdfplumber sigue para **tablas** (PyMuPDF `find_tables` 2.0 = 5–8 s/pág sin caché, 0 detecciones; pdfplumber ~0,1 s/pág y detecta tablas en 402/626 páginas); el **texto** pasó a PyMuPDF |
 | D-09 | Extracción **híbrida**: texto con PyMuPDF + tablas con pdfplumber; bboxes de tabla sin conversión | ✅ | pdfplumber entrelazaba líneas base de columnas izq/der en páginas a dos columnas (p.116); PyMuPDF agrupa por bloques y respeta el orden de lectura (verificado en p.116/121/144/191). Ambas librerías usan origen arriba-izquierda en puntos PDF → mismo sistema de coordenadas, sin *y-flip* |
-| D-10 | **Entrega/despliegue**: CI en GitHub-hosted (`ubuntu-latest`) sin secretos; ingesta/consulta manual (`workflow_dispatch`) en runner **self-hosted `lenovo-moto`** (Lenovo) dentro de un contenedor `python:3.12-slim` (Docker), con secretos AWS de **GitHub Secrets** pasados por entorno; PDF e índice persistentes en `runtime/data/` y `runtime/.chroma/` del Lenovo | ✅ | Separa desarrollo (Acer, tests con mocks) de ejecución real (Lenovo, credenciales sólo en el entorno del job). `actions/setup-python` no ofrece Python 3.12 para Debian 13 (trixie) y el Lenovo no tiene `pip`/`venv`; Docker (usuario en grupo `docker`) da 3.12 exacto sin tocar el sistema. `workflow_dispatch` evita ejecuciones accidentales en cada push. `TELEGRAM_BOT_TOKEN` queda para F7 |
+| D-10 | **Entrega/despliegue en contenedor**: imagen `manual-taller-moto-rag` construida por los workflows (Dockerfile en el repo); en el Lenovo sólo vive `proyectos/manual-taller-moto/docker-compose.yml`; PDF e índice en volúmenes Docker (`manual_data`, `chroma_data`); ejecución manual (`workflow_dispatch`) en runner **self-hosted `lenovo-moto`** con `docker compose run` y secretos AWS de **GitHub Secrets** pasados por entorno | ✅ | Separa desarrollo (Acer, tests con mocks) de ejecución real (Lenovo). `actions/setup-python` no ofrece 3.12 para Debian 13 y el Lenovo no tiene `pip`/`venv`; el contenedor da Python 3.12 exacto sin ensuciar el host. Chroma embebido en V1; volúmenes Docker en vez de ficheros sueltos. `workflow_dispatch` evita ejecuciones accidentales. `TELEGRAM_BOT_TOKEN` queda para F7 |
 
 ---
 

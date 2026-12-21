@@ -33,3 +33,16 @@ jobs:
 
       - name: Tests (sin PDF real ni S3; los gated se saltan)
         run: python -m pytest -q
+
+  docker:
+    # Valida que el Dockerfile construye sin secretos ni servicios externos.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -t manual-taller-moto-rag:ci .
+
+      - name: Comprobar que el paquete importa en la imagen
+        run: docker run --rm manual-taller-moto-rag:ci -c "import manual_taller_rag; print('ok')"
