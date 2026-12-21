@@ -53,6 +53,34 @@ def test_construir_contexto_cita_paginas_y_tipos() -> None:
     assert "Perno de la cubierta: 5.5 N.m." in contexto
 
 
+def test_construir_contexto_fusiona_cabecera_de_unidades_en_tablas() -> None:
+    tabla = "\n".join(
+        [
+            "| Pieza a apretar | Par de apriete |  |  | Note |",
+            "| --- | --- | --- | --- | --- |",
+            "|  | N·m | kgf-m | lbf-ft |  |",
+            "| Sensor HO2 | 25 | 2.5 | 18.5 | ver 1C-5 |",
+        ]
+    )
+    doc = Document(page_content=tabla, metadata={"page": 130, "kind": "table"})
+
+    contexto = construir_contexto([doc])
+
+    assert (
+        "| Pieza a apretar | Par de apriete (N·m) | Par de apriete (kgf-m) "
+        "| Par de apriete (lbf-ft) | Note |" in contexto
+    )
+    assert "| Sensor HO2 | 25 | 2.5 | 18.5 | ver 1C-5 |" in contexto
+    assert "|  | N·m |" not in contexto
+
+
+def test_construir_contexto_respeta_pipes_escapados_en_tablas() -> None:
+    tabla = "| Pieza | Nota |\n| --- | --- |\n| A\\|B | ok |"
+    doc = Document(page_content=tabla, metadata={"page": 1, "kind": "table"})
+
+    assert "A\\|B" in construir_contexto([doc])
+
+
 def test_construir_llm_fija_el_modelo() -> None:
     # construir el cliente boto3 no hace red: seguro en tests
     llm = construir_llm(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -11,9 +13,12 @@ PLANTILLA_RESPUESTA = ChatPromptTemplate.from_messages(
             "system",
             "Eres un mecánico experto en motocicletas Suzuki. Respondes SIEMPRE en español, "
             "de forma breve y práctica, usando EXCLUSIVAMENTE el contexto del manual de taller "
-            "entregado. Cita la página usada en el formato (p. 130) justo tras la frase o dato "
-            "que la respalda. Si el contexto no contiene la respuesta, dilo claramente con la "
-            "frase exacta \"No encuentro esa información en el manual\" y no inventes datos.",
+            "entregado. Cuando una tabla tenga columnas con unidades (p. ej. «Par de apriete "
+            "(N·m)», «(kgf-m)», «(lbf-ft)»), copia cada valor tal cual de su columna, sin "
+            "convertir ni intercambiar unidades. Cita la página usada en el formato (p. 130) "
+            "justo tras la frase o dato que la respalda. Si el contexto no contiene la "
+            "respuesta, dilo claramente con la frase exacta "
+            "\"No encuentro esa información en el manual\" y no inventes datos.",
         ),
         (
             "human",
@@ -23,14 +28,74 @@ PLANTILLA_RESPUESTA = ChatPromptTemplate.from_messages(
     ]
 )
 
+_CELDAS_SEPARADOR = re.compile(r"^:?-{3,}:?$")
+
+
+def _celdas(linea: str) -> list[str]:
+    """Divide una fila Markdown respetando los ``\\|`` escapados."""
+    interior = linea.strip().strip("|")
+    return [celda.strip() for celda in re.split(r"(?<!\\)\|", interior)]
+
+
+def _es_separador(celdas: list[str]) -> bool:
+    return bool(celdas) and all(_CELDAS_SEPARADOR.match(c) for c in celdas)
+
+
+def _formatear_tabla(markdown: str) -> str:
+    """Fusiona cabeceras de dos filas para que las unidades queden explícitas.
+
+    Las tablas del manual suelen traer una fila de cabecera y otra de unidades
+    (p. ej. ``Pieza a apretar | Par de apriete | | | Note`` seguida de
+    ``| N·m | kgf-m | lbf-ft |``). El modelo pequeño confunde las columnas si
+    se dejan separadas; aquí se convierten en ``Par de apriete (N·m)``, etc.
+    """
+    lineas = [linea for linea in markdown.splitlines() if linea.strip().startswith("|")]
+    if not lineas:
+        return markdown
+
+    filas = [_celdas(linea) for linea in lineas]
+    filas = [fila for fila in filas if not _es_separador(fila)]
+    if len(filas) < 2:
+        return markdown
+
+    cabecera, cuerpo = filas[0], filas[1:]
+    ancho = max(len(fila) for fila in filas)
+    cabecera = cabecera + [""] * (ancho - len(cabecera))
+
+    primera = cuerpo[0] + [""] * (ancho - len(cuerpo[0]))
+    if primera[0] == "" and cabecera[0] and any(c == "" for c in cabecera):
+        fusionada: list[str] = []
+        base_actual = ""
+        for i in range(ancho):
+            if cabecera[i]:
+                base_actual = cabecera[i]
+            base, unidad = (cabecera[i] or base_actual), primera[i]
+            if unidad:
+                fusionada.append(f"{base} ({unidad})" if base else unidad)
+            else:
+                fusionada.append(cabecera[i])
+        cabecera = fusionada
+        cuerpo = cuerpo[1:]
+
+    salida = [
+        "| " + " | ".join(cabecera) + " |",
+        "| " + " | ".join(["---"] * ancho) + " |",
+    ]
+    for fila in cuerpo:
+        fila = fila + [""] * (ancho - len(fila))
+        salida.append("| " + " | ".join(fila) + " |")
+    return "\n".join(salida)
+
 
 def construir_contexto(chunks: list[Document]) -> str:
     """Serializa los chunks recuperados con su página como fuente visible."""
     partes: list[str] = []
     for i, chunk in enumerate(chunks, start=1):
         meta = chunk.metadata
-        tipo = "tabla" if meta.get("kind") == "table" else "texto"
+        es_tabla = meta.get("kind") == "table"
+        tipo = "tabla" if es_tabla else "texto"
+        contenido = _formatear_tabla(chunk.page_content) if es_tabla else chunk.page_content
         partes.append(
-            f"[Fragmento {i} — página {meta.get('page', '?')} ({tipo})]\n{chunk.page_content}"
+            f"[Fragmento {i} — página {meta.get('page', '?')} ({tipo})]\n{contenido}"
         )
     return "\n\n".join(partes)
