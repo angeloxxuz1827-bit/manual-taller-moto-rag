@@ -118,6 +118,11 @@ class TelegramBot:
 
         pregunta = texto.strip()
         comando = pregunta.split()[0].split("@")[0].lower()
+        logger.info(
+            "Mensaje de chat %s: %s",
+            chat_id,
+            comando if comando.startswith("/") else f"pregunta ({len(pregunta)} chars)",
+        )
         if comando in {"/start", "/help", "/ayuda"}:
             return chat_id, TEXTO_AYUDA
         if comando == "/id":
@@ -158,9 +163,15 @@ class TelegramBot:
                     ((update.get("message") or update.get("edited_message") or {})).get("chat") or {}
                 ).get("id")
                 try:
+                    inicio = time.monotonic()
                     resultado = self.handle_update(update)
                     if resultado:
                         self.enviar(resultado[0], resultado[1])
+                        logger.info(
+                            "Respondido a chat %s en %.1f s",
+                            resultado[0],
+                            time.monotonic() - inicio,
+                        )
                 except Exception:
                     logger.exception("Error procesando update %s", update.get("update_id"))
                     if isinstance(chat_id, int):
