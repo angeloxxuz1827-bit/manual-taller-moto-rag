@@ -135,7 +135,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ Proveedores locales por defecto (D-11): `embeddings/ollama.py` (`bge-m3`, 1024d en hp) y chat `qwen2.5:3b` en hp vía `langchain-ollama`; `config.py` decide por `EMBEDDINGS_PROVIDER` / `LLM_PROVIDER` (`ollama` | `bedrock`)
 - ✅ `config.py`: fábricas `get_embeddings()`, `get_vectorstore()` y `build_rag()`
 - ✅ Flujo de despliegue (D-10 + F8 adelantada): `Dockerfile` + `docker-compose.yml` (imagen `manual-taller-moto-rag`, volúmenes Docker `manual_data` y `chroma_data`; en el Lenovo sólo vive el compose); workflows `ci.yml` (pytest + build de imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto`, construyen la imagen y ejecutan `docker compose run` sin secretos)
-- ⬜ **Criterio pendiente**: ejecutar la ingesta real en el runner con `bge-m3` y comprobar doble ejecución sin duplicados + búsqueda coherente. Tests herméticos: suite local en verde (mocks, sin red)
+- ✅ **Criterio (2026-12-21)**: ingesta real en el runner con `bge-m3` → 2.021 chunks indexados en `chroma_data`; consulta real («¿Qué par de apriete lleva el sensor HO2?») → «25 N·m, 2.5 kgf-m, 18.5 lbf-ft. (ver página 130)» con fuentes p.125/84/499/130/487/103 (~13 s en contenedor con GPU de hp: 82 % qwen en GPU, bge-m3 en CPU). Idempotencia de re-ingesta cubierta por tests con Chroma real en tmp; doble ingesta real pendiente
 
 ### Fase 5 — Retrieval + evaluación
 
