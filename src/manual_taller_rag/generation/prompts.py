@@ -17,8 +17,9 @@ PLANTILLA_RESPUESTA = ChatPromptTemplate.from_messages(
             "(N·m)», «(kgf-m)», «(lbf-ft)»), copia cada valor tal cual de su columna, sin "
             "convertir ni intercambiar unidades. Cita la página que indica la cabecera del "
             "fragmento («página 130» → «(p. 130)») justo tras la frase o dato que la "
-            "respalda; no cites las referencias internas del manual como «→(Página 1C-7)». "
-            "Si el contexto no contiene la respuesta, dilo claramente con la frase exacta "
+            "respalda; las indicaciones «(ver X)» del texto son referencias internas del "
+            "manual, no páginas, y no deben usarse como cita. Si el contexto no contiene la "
+            "respuesta, dilo claramente con la frase exacta "
             "\"No encuentro esa información en el manual\" y no inventes datos.",
         ),
         (
@@ -30,6 +31,12 @@ PLANTILLA_RESPUESTA = ChatPromptTemplate.from_messages(
 )
 
 _CELDAS_SEPARADOR = re.compile(r"^:?-{3,}:?$")
+_REFERENCIA_INTERNA = re.compile(r"→\s*\(P[áa]gina\s+([^)]+)\)")
+
+
+def _sin_referencias_internas(texto: str) -> str:
+    """Convierte ``→(Página 1C-7)`` en ``(ver 1C-7)`` para no confundir la cita."""
+    return _REFERENCIA_INTERNA.sub(r"(ver \1)", texto)
 
 
 def _celdas(linea: str) -> list[str]:
@@ -96,6 +103,7 @@ def construir_contexto(chunks: list[Document]) -> str:
         es_tabla = meta.get("kind") == "table"
         tipo = "tabla" if es_tabla else "texto"
         contenido = _formatear_tabla(chunk.page_content) if es_tabla else chunk.page_content
+        contenido = _sin_referencias_internas(contenido)
         partes.append(
             f"[Fragmento {i} — página {meta.get('page', '?')} ({tipo})]\n{contenido}"
         )

@@ -74,6 +74,16 @@ def test_construir_contexto_fusiona_cabecera_de_unidades_en_tablas() -> None:
     assert "|  | N·m |" not in contexto
 
 
+def test_construir_contexto_convierte_referencias_internas() -> None:
+    doc = Document(
+        page_content="| Sensor HO2 | 25 | 2.5 | 18.5 | →(Página 1C-7) |",
+        metadata={"page": 130, "kind": "table"},
+    )
+    contexto = construir_contexto([doc])
+    assert "(ver 1C-7)" in contexto
+    assert "Página 1C-7" not in contexto
+
+
 def test_construir_contexto_respeta_pipes_escapados_en_tablas() -> None:
     tabla = "| Pieza | Nota |\n| --- | --- |\n| A\\|B | ok |"
     doc = Document(page_content=tabla, metadata={"page": 1, "kind": "table"})
