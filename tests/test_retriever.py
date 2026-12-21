@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from langchain_core.documents import Document
+import pytest
 
+from manual_taller_rag.config import Settings
 from manual_taller_rag.retrieval.retriever import MMRRetriever
 from manual_taller_rag.vectorstore.base import VectorStorePort
 
@@ -31,6 +33,13 @@ class _StoreFake(VectorStorePort):
 
     def delete_all(self) -> None:
         pass
+
+
+def test_config_default_lambda_prioriza_relevancia(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MMR_LAMBDA_MULT", raising=False)
+    assert Settings().mmr_lambda_mult == 0.85
 
 
 def test_retriever_inyecta_parametros_del_config() -> None:

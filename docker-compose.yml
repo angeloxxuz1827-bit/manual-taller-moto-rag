@@ -37,7 +37,7 @@ services:
       CHUNK_OVERLAP: "150"
       RETRIEVAL_K: "6"
       MMR_FETCH_K: "20"
-      MMR_LAMBDA_MULT: "0.5"
+      MMR_LAMBDA_MULT: "0.85"
     volumes:
       - manual_data:/runtime/data
       - chroma_data:/runtime/.chroma
@@ -63,7 +63,7 @@ services:
       OLLAMA_CHAT_NUM_CTX: "8192"
       RETRIEVAL_K: "6"
       MMR_FETCH_K: "20"
-      MMR_LAMBDA_MULT: "0.5"
+      MMR_LAMBDA_MULT: "0.85"
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ALLOWED_CHAT_IDS: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
     volumes:

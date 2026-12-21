@@ -71,7 +71,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | `VECTORSTORE_DRIVER` | `chroma` \| `supabase` | F4/F10 |
 | `CHROMA_PERSIST_DIR` | `./.chroma` | F4 |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1200` / `150` (propuesto, ajustar con el PDF real) | F3 |
-| `RETRIEVAL_K` / `MMR_FETCH_K` / `MMR_LAMBDA_MULT` | `6` / `20` / `0.5` | F5 |
+| `RETRIEVAL_K` / `MMR_FETCH_K` / `MMR_LAMBDA_MULT` | `6` / `20` / `0.85` | F5 |
 | `MEMORY_MAX_TURNS` | `6` | F6 |
 | `TELEGRAM_BOT_TOKEN` | (secreto, va en `.env` del usuario) | F7 |
 | `LOG_LEVEL` | `INFO` | F0 |

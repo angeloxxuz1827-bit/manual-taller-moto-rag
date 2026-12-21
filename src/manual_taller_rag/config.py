@@ -106,7 +106,10 @@ class Settings:
     # Retrieval (MMR)
     retrieval_k: int = field(default_factory=lambda: _env_int("RETRIEVAL_K", 6))
     mmr_fetch_k: int = field(default_factory=lambda: _env_int("MMR_FETCH_K", 20))
-    mmr_lambda_mult: float = field(default_factory=lambda: _env_float("MMR_LAMBDA_MULT", 0.5))
+    # MMR: priorizar relevancia (0.85) evita colar fragmentos de otro tema
+    mmr_lambda_mult: float = field(
+        default_factory=lambda: _env_float("MMR_LAMBDA_MULT", 0.85)
+    )
 
     # Memoria de conversación
     memory_max_turns: int = field(default_factory=lambda: _env_int("MEMORY_MAX_TURNS", 6))
