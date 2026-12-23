@@ -31,7 +31,8 @@ logger = logging.getLogger(__name__)
 TEXTO_AYUDA = (
     "Soy el asistente del manual de taller (Suzuki GSX250/Gixxer 250).\n"
     "Escríbeme una pregunta técnica y te respondo en español con la página del manual.\n"
-    "Comandos: /id (ver tu chat id), /ayuda (esta ayuda)."
+    "Recuerdo los últimos turnos de nuestra conversación para preguntas de seguimiento.\n"
+    "Comandos: /id (ver tu chat id), /limpiar (olvidar la conversación), /ayuda (esta ayuda)."
 )
 
 MAX_LARGO_TELEGRAM = 4000
@@ -127,8 +128,11 @@ class TelegramBot:
             return chat_id, TEXTO_AYUDA
         if comando == "/id":
             return chat_id, f"Tu chat id es: {chat_id}"
+        if comando in {"/limpiar", "/nuevo"}:
+            self._rag.limpiar_historial(chat_id)
+            return chat_id, "Historial de conversación borrado."
 
-        respuesta = self._rag.answer(pregunta)
+        respuesta = self._rag.answer(pregunta, usuario_id=chat_id)
         texto_respuesta = respuesta.answer
         if respuesta.chunks:
             texto_respuesta += f"\n\nFuentes: {_formatar_fuentes(respuesta.chunks)}"

@@ -25,10 +25,15 @@ PLANTILLA_RESPUESTA = ChatPromptTemplate.from_messages(
             "respalda; las indicaciones «(ver X)» del texto son referencias internas del "
             "manual, no páginas, y no deben usarse como cita. Si el contexto no contiene la "
             "respuesta, dilo claramente con la frase exacta "
-            "\"No encuentro esa información en el manual\" y no inventes datos.",
+            "\"No encuentro esa información en el manual\" y no inventes datos. "
+            "Si se incluye un historial reciente de la conversación, úsalo solo para "
+            "entender a qué se refiere la pregunta actual (p. ej. «¿y el par 2?»): "
+            "los datos concretos deben salir siempre del contexto del manual.",
         ),
         (
             "human",
+            "Historial reciente (solo para interpretar la pregunta; no es fuente de datos):\n"
+            "{historial}\n\n"
             "Contexto del manual (fragmentos con su página):\n\n{contexto}\n\n"
             "Pregunta: {pregunta}",
         ),

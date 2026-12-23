@@ -33,12 +33,15 @@ def main(argv: list[str] | None = None) -> int:
     rag = build_rag()
 
     if argv:
-        respuesta = rag.answer(" ".join(argv))
+        respuesta = rag.answer(" ".join(argv), usuario_id="cli")
         print(respuesta.answer)
         print(f"\nFuentes: {_formatar_fuentes(respuesta.chunks)}")
         return 0
 
-    print("RAG del manual de taller — escribe tu pregunta ('salir' para terminar)")
+    print(
+        "RAG del manual de taller — escribe tu pregunta "
+        "('salir' para terminar, 'limpiar' para olvidar la conversación)"
+    )
     while True:
         try:
             pregunta = input("\npregunta> ").strip()
@@ -47,7 +50,11 @@ def main(argv: list[str] | None = None) -> int:
             break
         if not pregunta or pregunta.lower() in {"salir", "exit", "quit"}:
             break
-        respuesta = rag.answer(pregunta)
+        if pregunta.lower() in {"limpiar", "/limpiar"}:
+            rag.limpiar_historial("cli")
+            print("Historial de conversación borrado.")
+            continue
+        respuesta = rag.answer(pregunta, usuario_id="cli")
         print(respuesta.answer)
         print(f"Fuentes: {_formatar_fuentes(respuesta.chunks)}")
     return 0

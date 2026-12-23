@@ -13,6 +13,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from manual_taller_rag.chat_history import HistorialConversacion
 from manual_taller_rag.embeddings.base import EmbeddingsPort
 from manual_taller_rag.embeddings.bedrock_titan import BedrockTitanEmbeddings
 from manual_taller_rag.embeddings.ollama import OllamaEmbeddingsAdapter
@@ -225,4 +226,6 @@ def build_rag(settings: Settings | None = None) -> ManualTallerRAG:
         raise ValueError(
             f"LLM_PROVIDER desconocido: {cfg.llm_provider!r} (esperado 'ollama' o 'bedrock')"
         )
-    return ManualTallerRAG(retriever, llm)
+    return ManualTallerRAG(
+        retriever, llm, history=HistorialConversacion(cfg.memory_max_turns)
+    )

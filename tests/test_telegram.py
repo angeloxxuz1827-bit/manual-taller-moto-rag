@@ -21,14 +21,22 @@ class _RagFalso:
 
     def __init__(self) -> None:
         self.preguntas: list[str] = []
+        self.usuarios: list[str | int | None] = []
+        self.limpiados: list[str | int] = []
 
-    def answer(self, pregunta: str) -> RespuestaRAG:
+    def answer(
+        self, pregunta: str, usuario_id: str | int | None = None
+    ) -> RespuestaRAG:
         self.preguntas.append(pregunta)
+        self.usuarios.append(usuario_id)
         chunk = Document(
             page_content="Sensor HO2: 25 N·m",
             metadata={"page": 130, "kind": "table"},
         )
         return RespuestaRAG(answer="El sensor HO2 lleva 25 N·m (p. 130).", chunks=[chunk])
+
+    def limpiar_historial(self, usuario_id: str | int) -> None:
+        self.limpiados.append(usuario_id)
 
 
 def _update(texto: str, chat_id: int = 42, update_id: int = 1) -> dict[str, Any]:
@@ -51,13 +59,20 @@ def test_id_devuelve_chat_id(bot: TelegramBot) -> None:
     assert bot.handle_update(_update("/id")) == (42, "Tu chat id es: 42")
 
 
-def test_pregunta_llama_al_rag_y_anade_fuentes(bot: TelegramBot) -> None:
+def test_pregunta_llama_al_rag_con_chat_id_y_anade_fuentes(bot: TelegramBot) -> None:
     resultado = bot.handle_update(_update("¿Qué par lleva el sensor HO2?"))
     assert resultado is not None
     chat_id, texto = resultado
     assert chat_id == 42
     assert "25 N·m (p. 130)" in texto
     assert "Fuentes: p.130 (tabla)" in texto
+    assert bot._rag.usuarios == [42]  # type: ignore[attr-defined]
+
+
+def test_limpiar_borra_historial_del_chat(bot: TelegramBot) -> None:
+    resultado = bot.handle_update(_update("/limpiar"))
+    assert resultado == (42, "Historial de conversación borrado.")
+    assert bot._rag.limpiados == [42]  # type: ignore[attr-defined]
 
 
 def test_mensaje_sin_texto_se_ignora(bot: TelegramBot) -> None:

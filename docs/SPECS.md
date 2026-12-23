@@ -147,12 +147,14 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - 📊 **Primera corrida local (k=4, híbrido, índice real del Lenovo)**: **hit@4 95,0 % (19/20)**, **recall@4 84,2 %**. Único fallo: q10 «¿Cómo se retira e instala la rueda trasera?» → recupera p.408/298/409 (sensor de velocidad ABS / cojinete) en vez de p.294/295 (título del manual «rueda trasero»); pendiente de revisar
 - ✅ **Criterio / D-05**: umbral de regresión fijado en **hit@4 ≥ 0,90** en `make local-eval`; revisar al ampliar el set
 
-### Fase 6 — Generación + memoria
+### Fase 6 — Generación + memoria ✅ (completada 2026-12-22)
 
-- ⬜ `generation/prompts.py` (contexto + instrucción de cita + idioma español) y `llm.py` (modelo por `.env`)
-- ⬜ `chat_history.py`: historial N turnos por usuario
-- ⬜ `rag.py`: orquestación retrieval → respuesta con fuentes
-- **Criterio**: toda respuesta cita página/capítulo; "¿y el par 2?" resuelve con el contexto previo.
+- ✅ `generation/prompts.py` (contexto con página/ordinal + regla de subsecciones + historial) y `llm.py` (Bedrock u Ollama por `.env`)
+- ✅ `chat_history.py`: `HistorialConversacion` en memoria con `Turno(pregunta, respuesta)`, **N turnos por usuario** (`MEMORY_MAX_TURNS=6`), `limpiar`/`limpiar_todo`, aislado por usuario y seguro ante hilos
+- ✅ `rag.py`: `answer(pregunta, usuario_id=...)` consulta los turnos del usuario, **expande la consulta de retrieval** si la pregunta es un seguimiento (`consulta_recuperacion`: «¿y el par 2?» → arrastra la pregunta anterior) y pasa el historial reciente al prompt (solo como contexto, no como fuente de datos); guarda el turno al final
+- ✅ Interfaces: CLI REPL con memoria de sesión (`usuario_id="cli"`) y comando `limpiar`; Telegram usa el `chat_id` como usuario y añade `/limpiar` (`/nuevo`)
+- ✅ Tests: `tests/test_chat_history.py` + casos de memoria en `test_generation_rag.py` y `test_telegram.py`. Suite: **96 passed, 5 skipped**
+- ✅ **Criterio verificado (local, 2026-12-22)**: «¿Qué par de apriete lleva el sensor HO2?» → 25 N·m; seguimiento «¿y el sensor ET?» → 9,0 N·m con fuentes p.124/125 (el retrieval arrastra el tema y responde con el turno previo). Memoria en proceso: se pierde al reiniciar (documentado para F9)
 
 ### Fase 7 — Interfaces (CLI + Telegram) 🚧 (código listo; falta desplegar con token)
 
@@ -186,7 +188,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | # | Decisión | Estado | Nota |
 |---|---|---|---|
 | D-01 | `CHUNK_SIZE` / `CHUNK_OVERLAP` definitivos | ✅ | **1200/150** validados con stats del PDF real (mediana 908 chars, sin pérdidas); reabrir solo si F5 muestra problemas |
-| D-02 | N de turnos de memoria | ⬜ | Propuesto 6 |
+| D-02 | N de turnos de memoria | ✅ | **6** (`MEMORY_MAX_TURNS`), configurable en `.env` |
 | D-03 | Umbral de similitud para responder "no lo sé" | ⬜ | Definir tras métricas de F5 |
 | D-04 | Formato de tabla dentro de los chunks | ✅ | **Markdown** (`_tabla_a_markdown`: escape de `|`, filas rellenadas) |
 | D-05 | Set de queries de evaluación y umbral | ✅ | `tests/evals/queries.json` (22 casos) + `scripts/evaluate.py` (`hit@k`/`recall@k`); baseline local 2026-12-22: hit@4 95,0 % (19/20), recall@4 84,2 %; umbral de regresión **hit@4 ≥ 0,90** en `make local-eval` |
@@ -200,6 +202,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-12 | **Servicio 24/7**: servicio `bot` en `docker-compose.yml` con `restart: unless-stopped`, desplegado por `deploy.yml` (`workflow_dispatch`, runner `lenovo-moto`) con `docker compose up -d bot`; `TELEGRAM_BOT_TOKEN` desde GitHub Secrets inyectado por entorno al arrancar (no está en el compose ni en el repo) | ✅ | El bot debe quedar `Up` como cualquier servicio; Docker lo reinicia tras caídas/reboot. El token queda en la config del contenedor Docker en el host (no en un archivo del proyecto) |
 | D-13 | **Retrieval híbrido**: vectorial (bge-m3) + léxico **BM25** en Python puro (minúsculas, sin acentos, stopwords, conserva códigos `C13`/`P0105`) fusionados con **RRF** y seleccionados con **MMR**; `HYBRID_SEARCH=false` vuelve a solo vectorial | ✅ | La búsqueda solo vectorial perdía códigos cortos de avería (DTC C13 → p.74 no entraba en top-4). BM25 se construye en memoria sobre los 2.021 chunks (sin reindexar ni dependencias); la relevancia para MMR usa el score RRF normalizado |
 | D-14 | **Orden del contexto**: `construir_contexto` ordena los fragmentos por `(page, chunk_index)` (orden del manual) antes de armar el prompt | ✅ | Procedimientos que cruzan páginas (pasos 1-2 al final de p.308 y 3-6 al inicio de p.309) quedan contiguos y el modelo no mezcla subsecciones (verificado en #13 ajuste de cadena) |
+| D-15 | **Memoria de conversación**: historial en memoria por usuario (últimos N=6 turnos), `HistorialConversacion`; el prompt recibe el historial solo para resolver referencias y el retrieval amplía la consulta si la pregunta es seguimiento (heurística de conectores/pocas palabras) | ✅ | `chat_history.py` + `rag.answer(pregunta, usuario_id=...)`; Telegram usa `chat_id` y CLI `"cli"`; `/limpiar` (y `limpiar` en REPL) borra el historial. En F9 (EC2 multi-proceso) habrá que persistirlo |
 
 ---
 
