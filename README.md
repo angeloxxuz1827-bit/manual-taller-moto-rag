@@ -8,9 +8,21 @@ respuesta en español con **citas** vía LLM Bedrock configurable → interfaz i
 (adaptador), con estructura preparada para migrar a **EC2** y con Supabase pgvector como
 fase futura de vector store.
 
+## Flujo de ramas y pruebas locales
+
+`feature/<nombre>` y `fix/<nombre>` → PR a `dev` → PR de `dev` a `main`.
+**Solo** un push a `main` (con el contenido de `dev`) despliega en el Lenovo.
+Detalle en [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Para probar cambios sin desplegar está el entorno local del Acer (`.venv`,
+índice `.chroma/` copiado del Lenovo y Ollama de hp): ver
+[`docs/dev-local.md`](docs/dev-local.md) y el `Makefile` (`make test`,
+`make local-sync-index`, `make local-ask`, `make local-eval`).
+
 ## Estado
 
-Proyecto en **Fase 0** (scaffolding). El detalle de fases, requisitos y decisiones vive en:
+Fases 0–4 completadas y desplegadas en el Lenovo; F5–F7 en curso. El detalle de
+fases, requisitos y decisiones vive en:
 
 - [`docs/SPECS.md`](docs/SPECS.md) — especificaciones realizadas y pendientes.
 - [`AGENTS.md`](AGENTS.md) — convenciones, comandos y arquitectura (puertos/adaptadores).
