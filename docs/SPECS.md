@@ -137,12 +137,15 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ Flujo de despliegue (D-10 + F8 adelantada): `Dockerfile` + `docker-compose.yml` (imagen `manual-taller-moto-rag`, volúmenes Docker `manual_data` y `chroma_data`; en el Lenovo sólo vive el compose); workflows `ci.yml` (pytest + build de imagen en `ubuntu-latest`), `ingest.yml` y `query.yml` (`workflow_dispatch` en runner `lenovo-moto`, construyen la imagen y ejecutan `docker compose run` sin secretos)
 - ✅ **Criterio (2026-12-21)**: ingesta real en el runner con `bge-m3` → 2.021 chunks indexados en `chroma_data`; consulta real («¿Qué par de apriete lleva el sensor HO2?») → «25 N·m, 2.5 kgf-m, 18.5 lbf-ft. (ver página 130)» con fuentes p.125/84/499/130/487/103 (~13 s en contenedor con GPU de hp: 82 % qwen en GPU, bge-m3 en CPU). Idempotencia de re-ingesta cubierta por tests con Chroma real en tmp; doble ingesta real pendiente
 
-### Fase 5 — Retrieval + evaluación
+### Fase 5 — Retrieval + evaluación ✅ (completada 2026-12-22)
 
-- ⬜ `retriever.py` con **MMR** y parámetros por config
-- ⬜ `tests/evals/queries.json`: queries representativas (procedimientos, torque, códigos de pieza) y de borde (fuera de alcance, mal escritas)
-- ⬜ `scripts/evaluate.py`: métrica **recall@k / hit@k** sobre el set
-- **Criterio**: el set pasa; umbral inicial a fijar tras la primera corrida.
+- ✅ `retriever.py` con **MMR** y parámetros por config (`build_retriever` en `config.py` permite sobrescribir `k`, `fetch_k` y `lambda_mult` para evaluar)
+- ✅ Retrieval **híbrido** (vectorial + BM25 con RRF + MMR, D-13) y orden del contexto por página/ordinal (D-14)
+- ✅ `tests/evals/queries.json`: **22 casos** (20 evaluables + 2 fuera de alcance): pares de apriete, especificaciones, procedimientos, DTC, ABS, una consulta con erratas y dos fuera de alcance (informativo)
+- ✅ `src/manual_taller_rag/evaluation.py` + `scripts/evaluate.py`: **hit@k / recall@k**, `--k/--fetch-k/--lambda-mult`, `--json`, `--min-hit` (código 1 si baja del umbral); se ejecuta en local con `make local-eval`
+- ✅ Tests `tests/test_evaluation.py` (validación del set, métricas, top-k, salida JSON y umbral). Suite: **74 passed, 5 skipped**
+- 📊 **Primera corrida local (k=4, híbrido, índice real del Lenovo)**: **hit@4 95,0 % (19/20)**, **recall@4 84,2 %**. Único fallo: q10 «¿Cómo se retira e instala la rueda trasera?» → recupera p.408/298/409 (sensor de velocidad ABS / cojinete) en vez de p.294/295 (título del manual «rueda trasero»); pendiente de revisar
+- ✅ **Criterio / D-05**: umbral de regresión fijado en **hit@4 ≥ 0,90** en `make local-eval`; revisar al ampliar el set
 
 ### Fase 6 — Generación + memoria
 
@@ -186,7 +189,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-02 | N de turnos de memoria | ⬜ | Propuesto 6 |
 | D-03 | Umbral de similitud para responder "no lo sé" | ⬜ | Definir tras métricas de F5 |
 | D-04 | Formato de tabla dentro de los chunks | ✅ | **Markdown** (`_tabla_a_markdown`: escape de `|`, filas rellenadas) |
-| D-05 | Set de queries de evaluación y umbral | ⬜ | Se define en F5 con el PDF indexado |
+| D-05 | Set de queries de evaluación y umbral | ✅ | `tests/evals/queries.json` (22 casos) + `scripts/evaluate.py` (`hit@k`/`recall@k`); baseline local 2026-12-22: hit@4 95,0 % (19/20), recall@4 84,2 %; umbral de regresión **hit@4 ≥ 0,90** en `make local-eval` |
 | D-06 | Interfaz Telegram: **API HTTP oficial** (Bot API, long polling) con adaptador propio en `interfaces/telegram_adapter.py` (`urllib`, sin librería externa) | ✅ | Evita depender de una librería de terceros; el núcleo sigue sin conocer Telegram. Token solo por entorno (`TELEGRAM_BOT_TOKEN`) |
 | D-07 | Estrategia de despliegue en EC2 (systemd vs compose) | 🔮 | Se decide en F9 |
 | D-08 | Motor de extracción: **pdfplumber único** (texto+tablas); PyMuPDF solo en tests/diagnóstico | ⚠️ | Parcialmente superada por D-09: pdfplumber sigue para **tablas** (PyMuPDF `find_tables` 2.0 = 5–8 s/pág sin caché, 0 detecciones; pdfplumber ~0,1 s/pág y detecta tablas en 402/626 páginas); el **texto** pasó a PyMuPDF |
@@ -196,6 +199,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 | D-11 | **Sin AWS por defecto**: embeddings y chat con **Ollama en hp** (`bge-m3` 1024d; `llama3.2:3b`) y `STORAGE_DRIVER=local` en volumen Docker; Bedrock/S3 quedan como alternativas configurables (`EMBEDDINGS_PROVIDER`, `LLM_PROVIDER`, `STORAGE_DRIVER`) | ✅ | Evita depender de credenciales/coste AWS (las claves disponibles no tenían permisos del proyecto). hp ya expone Ollama en Tailscale `100.98.68.66:11434`; GPU de hp parcialmente ocupada por `whisper.service` (~830 MiB) → modelos en CPU (`bge-m3` ~165 ms/texto; ingesta ~6 min). Cambiar de modelo/proveedor de embeddings obliga a reindexar. Chat `llama3.2:3b` por seguir mejor las instrucciones en español y no mezclar fragmentos (qwen2.5:3b fallaba); MMR `lambda=0.85` y `k=4` para priorizar relevancia |
 | D-12 | **Servicio 24/7**: servicio `bot` en `docker-compose.yml` con `restart: unless-stopped`, desplegado por `deploy.yml` (`workflow_dispatch`, runner `lenovo-moto`) con `docker compose up -d bot`; `TELEGRAM_BOT_TOKEN` desde GitHub Secrets inyectado por entorno al arrancar (no está en el compose ni en el repo) | ✅ | El bot debe quedar `Up` como cualquier servicio; Docker lo reinicia tras caídas/reboot. El token queda en la config del contenedor Docker en el host (no en un archivo del proyecto) |
 | D-13 | **Retrieval híbrido**: vectorial (bge-m3) + léxico **BM25** en Python puro (minúsculas, sin acentos, stopwords, conserva códigos `C13`/`P0105`) fusionados con **RRF** y seleccionados con **MMR**; `HYBRID_SEARCH=false` vuelve a solo vectorial | ✅ | La búsqueda solo vectorial perdía códigos cortos de avería (DTC C13 → p.74 no entraba en top-4). BM25 se construye en memoria sobre los 2.021 chunks (sin reindexar ni dependencias); la relevancia para MMR usa el score RRF normalizado |
+| D-14 | **Orden del contexto**: `construir_contexto` ordena los fragmentos por `(page, chunk_index)` (orden del manual) antes de armar el prompt | ✅ | Procedimientos que cruzan páginas (pasos 1-2 al final de p.308 y 3-6 al inicio de p.309) quedan contiguos y el modelo no mezcla subsecciones (verificado en #13 ajuste de cadena) |
 
 ---
 

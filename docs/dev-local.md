@@ -55,7 +55,7 @@ make local-ask Q="¿Qué par de apriete lleva el sensor HO2?"
 # REPL local (sin Telegram)
 make local-cli
 
-# Evaluación de retrieval (recall@k / hit@k)
+# Evaluación de retrieval (recall@k / hit@k); por defecto exige hit@k >= 0.90
 make local-eval
 make local-eval ARGS="--k 6 --json"
 ```

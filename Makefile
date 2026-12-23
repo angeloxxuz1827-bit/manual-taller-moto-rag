@@ -36,4 +36,4 @@ local-cli:
 	$(PYTHON) -m manual_taller_rag.interfaces.cli
 
 local-eval:
-	$(PYTHON) scripts/evaluate.py $(ARGS)
+	$(PYTHON) scripts/evaluate.py $(if $(ARGS),$(ARGS),--min-hit 0.90)
