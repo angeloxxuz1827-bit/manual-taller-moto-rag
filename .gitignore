@@ -17,6 +17,7 @@ dist/
 
 # Artefactos del RAG
 .chroma/
+.chroma.*/
 *.log
 
 # IDE / SO

@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "descripcion": "Set de evaluación de retrieval del manual GSX250/Gixxer 250. paginas_esperadas: páginas del PDF donde aparece la respuesta; vacío = fuera de alcance (informativo, no cuenta para hit/recall).",
+  "casos": [
+    {
+      "id": "q01",
+      "categoria": "par_de_apriete",
+      "pregunta": "¿Qué par de apriete lleva el sensor HO2?",
+      "paginas_esperadas": [130, 126],
+      "notas": "Tabla de la p.130 (25 N·m) y procedimiento de instalación p.126."
+    },
+    {
+      "id": "q02",
+      "categoria": "par_de_apriete",
+      "pregunta": "¿A qué par de apriete se instala el sensor ET?",
+      "paginas_esperadas": [130, 124],
+      "notas": "9.0 N·m (0.92 kgf-m, 6.65 lbf-ft)."
+    },
+    {
+      "id": "q03",
+      "categoria": "par_de_apriete",
+      "pregunta": "¿Cuál es el par de apriete del tornillo de montaje de la válvula ISC?",
+      "paginas_esperadas": [130, 129],
+      "notas": "5.0 N·m (0.51 kgf-m, 3.70 lbf-ft)."
+    },
+    {
+      "id": "q04",
+      "categoria": "par_de_apriete",
+      "pregunta": "¿Qué par de apriete lleva el perno de la cubierta superior trasera de la carrocería?",
+      "paginas_esperadas": [130],
+      "notas": "5.5 N·m (0.56 kgf-m, 4.05 lbf-ft)."
+    },
+    {
+      "id": "q05",
+      "categoria": "par_de_apriete",
+      "pregunta": "¿A qué par de apriete se aprieta la tuerca del eje trasero?",
+      "paginas_esperadas": [294, 295, 309],
+      "notas": "65 N·m (6.6 kgf-m, 48.0 lbf-ft)."
+    },
+    {
+      "id": "q06",
+      "categoria": "especificacion",
+      "pregunta": "¿Qué bujía usa la GSX250 y qué espacio entre electrodos debe tener?",
+      "paginas_esperadas": [230, 34],
+      "notas": "NGK MR8E-9, 0.8–0.9 mm."
+    },
+    {
+      "id": "q07",
+      "categoria": "procedimiento",
+      "pregunta": "¿Cómo se retiran e instalan las bujías?",
+      "paginas_esperadas": [229],
+      "notas": "Retirada e instalación de las bujías (1H-5)."
+    },
+    {
+      "id": "q08",
+      "categoria": "especificacion",
+      "pregunta": "¿Cuál es la holgura estándar de la cadena de transmisión?",
+      "paginas_esperadas": [309, 36],
+      "notas": "20–30 mm (0.8–1.2 pulgadas)."
+    },
+    {
+      "id": "q09",
+      "categoria": "procedimiento",
+      "pregunta": "Explícame el procedimiento de inspección y ajuste de la cadena de transmisión",
+      "paginas_esperadas": [308, 309],
+      "notas": "Inspección (3A-2) y ajuste (3A-3)."
+    },
+    {
+      "id": "q10",
+      "categoria": "procedimiento",
+      "pregunta": "¿Cómo se retira e instala la rueda trasera?",
+      "paginas_esperadas": [294, 295],
+      "notas": "2D-6 y 2D-7."
+    },
+    {
+      "id": "q11",
+      "categoria": "diagnostico",
+      "pregunta": "¿Qué significa el código de avería C13 (DTC P0105 / P0107)?",
+      "paginas_esperadas": [74],
+      "notas": "Sensor IAP: circuito bajo/alto."
+    },
+    {
+      "id": "q12",
+      "categoria": "diagnostico",
+      "pregunta": "¿Qué compruebo si aparece el DTC C44 (P0030)?",
+      "paginas_esperadas": [72],
+      "notas": "Circuito del calentador del sensor HO2."
+    },
+    {
+      "id": "q13",
+      "categoria": "especificacion",
+      "pregunta": "¿Qué tensión de salida debe dar el sensor HO2 al ralentí?",
+      "paginas_esperadas": [125],
+      "notas": "0–1 V."
+    },
+    {
+      "id": "q14",
+      "categoria": "especificacion",
+      "pregunta": "¿Cuál es la resistencia del calentador del sensor HO2 a 20 °C?",
+      "paginas_esperadas": [125],
+      "notas": "5.49–6.91 Ω."
+    },
+    {
+      "id": "q15",
+      "categoria": "especificacion",
+      "pregunta": "¿Cuál es la resistencia estándar del sensor ET a 20 °C?",
+      "paginas_esperadas": [124],
+      "notas": "12170–13923 Ω."
+    },
+    {
+      "id": "q16",
+      "categoria": "especificacion",
+      "pregunta": "¿Qué presión de inflado en frío llevan los neumáticos?",
+      "paginas_esperadas": [35],
+      "notas": "Delantero 200 kPa (29 psi), trasero 225 kPa (33 psi)."
+    },
+    {
+      "id": "q17",
+      "categoria": "especificacion",
+      "pregunta": "¿Qué combustible y octanaje recomienda el manual?",
+      "paginas_esperadas": [40],
+      "notas": "Gasolina sin plomo de 91 RON o equivalente."
+    },
+    {
+      "id": "q18",
+      "categoria": "especificacion",
+      "pregunta": "¿Cuánto aceite de motor lleva al cambiar el aceite y el filtro?",
+      "paginas_esperadas": [34, 199],
+      "notas": "1200 ml (1.27 cuartos de galón EE. UU.)."
+    },
+    {
+      "id": "q19",
+      "categoria": "especificacion",
+      "pregunta": "¿Qué indica el testigo del ABS durante el funcionamiento normal?",
+      "paginas_esperadas": [375],
+      "notas": "Se enciende con el encendido y se apaga por encima de 5 km/h."
+    },
+    {
+      "id": "q20",
+      "categoria": "escritura_incorrecta",
+      "pregunta": "par de apriete senor ho2",
+      "paginas_esperadas": [130, 126],
+      "notas": "Misma consulta que q01 con erratas (sin acentos ni interrogación)."
+    },
+    {
+      "id": "q21",
+      "categoria": "fuera_de_alcance",
+      "pregunta": "¿Cuál es la contraseña del wifi del taller?",
+      "paginas_esperadas": [],
+      "notas": "Respuesta esperada: no está en el manual (informativo)."
+    },
+    {
+      "id": "q22",
+      "categoria": "fuera_de_alcance",
+      "pregunta": "¿Cuánto cuesta asegurar la moto en Colombia?",
+      "paginas_esperadas": [],
+      "notas": "Respuesta esperada: no está en el manual (informativo)."
+    }
+  ]
+}

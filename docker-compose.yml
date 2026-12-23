@@ -1,21 +1,21 @@
 # Despliegue del RAG del manual de taller (Lenovo, V1, D-11).
 #
-# En el servidor sólo vive este YAML: la imagen la construyen los workflows de
-# GitHub Actions desde el repo y los datos/índice están en volúmenes Docker
-# (no hay PDF ni .chroma en el host).
+# En el servidor sólo vive este YAML: la imagen la publica GitHub Actions
+# (runner alojado) en GHCR y el Lenovo la descarga con scripts/deploy-pull.sh;
+# los datos/índice están en volúmenes Docker (no hay PDF ni .chroma en el host).
 #
 # Servicios:
 #   bot  - bot de Telegram 24/7 (long polling), restart: unless-stopped
 #   app  - CLI bajo demanda (`docker compose run --rm app ...`)
 #
 # Sin AWS ni secretos en este archivo: Ollama (hp) sirve embeddings y chat.
-# TELEGRAM_BOT_TOKEN se inyecta por entorno al hacer `docker compose up -d`
-# desde el workflow de despliegue (GitHub Secrets).
+# TELEGRAM_BOT_TOKEN y TELEGRAM_ALLOWED_CHAT_IDS se leen del .env local (600)
+# del directorio del proyecto en el servidor.
 name: manual-taller-moto
 
 services:
   app:
-    image: manual-taller-moto-rag:latest
+    image: ghcr.io/angeloxxuz1827-bit/manual-taller-moto-rag:latest
     working_dir: /app
     entrypoint: ["python"]
     environment:
@@ -44,7 +44,7 @@ services:
       - chroma_data:/runtime/.chroma
 
   bot:
-    image: manual-taller-moto-rag:latest
+    image: ghcr.io/angeloxxuz1827-bit/manual-taller-moto-rag:latest
     working_dir: /app
     entrypoint: ["python", "-m", "manual_taller_rag.interfaces.telegram_adapter"]
     restart: unless-stopped

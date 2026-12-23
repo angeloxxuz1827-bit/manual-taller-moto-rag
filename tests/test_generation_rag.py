@@ -6,6 +6,7 @@ from typing import Any
 
 from langchain_core.documents import Document
 
+from manual_taller_rag.chat_history import HistorialConversacion
 from manual_taller_rag.generation.llm import construir_llm, construir_llm_ollama
 from manual_taller_rag.generation.prompts import construir_contexto
 from manual_taller_rag.rag import ManualTallerRAG, RespuestaRAG
@@ -151,3 +152,108 @@ def test_rag_search_solo_recupera_sin_llm() -> None:
 
     assert rag.search("perno") == docs
     assert llm.recibido is None
+
+
+class _RetrieverGrabador:
+    """Registra las consultas de retrieval y devuelve chunks fijos."""
+
+    def __init__(self, docs: list[Document]) -> None:
+        self._docs = docs
+        self.consultas: list[str] = []
+
+    def retrieve(self, query: str) -> list[Document]:
+        self.consultas.append(query)
+        return self._docs
+
+
+class _LLMGrabador:
+    """Registra todos los prompts recibidos."""
+
+    def __init__(self) -> None:
+        self.recibidos: list[Any] = []
+
+    def invoke(self, prompt: Any) -> Any:
+        self.recibidos.append(prompt)
+
+        class _Respuesta:
+            content = "Respuesta (p. 130)."
+
+        return _Respuesta()
+
+
+def test_rag_memoria_expande_seguimiento_y_envia_historial() -> None:
+    retriever = _RetrieverGrabador([_chunk_prueba()])
+    llm = _LLMGrabador()
+    historial = HistorialConversacion(max_turns=2)
+    rag = ManualTallerRAG(retriever, llm, history=historial)  # type: ignore[arg-type]
+
+    rag.answer("¿Qué par de apriete lleva el sensor HO2?", usuario_id="u1")
+    rag.answer("¿y el par 2?", usuario_id="u1")
+
+    assert retriever.consultas[0] == "¿Qué par de apriete lleva el sensor HO2?"
+    assert "sensor HO2" in retriever.consultas[1]
+    assert "¿y el par 2?" in retriever.consultas[1]
+    prompt2 = llm.recibidos[-1].to_messages()[-1].content
+    assert "Usuario: ¿Qué par de apriete lleva el sensor HO2?" in prompt2
+    assert "Asistente: Respuesta (p. 130)." in prompt2
+    assert "Pregunta: ¿y el par 2?" in prompt2
+
+    turnos = historial.turnos("u1")
+    assert [t.pregunta for t in turnos] == [
+        "¿Qué par de apriete lleva el sensor HO2?",
+        "¿y el par 2?",
+    ]
+
+    # máximo 2 turnos: entra uno nuevo y sale el más viejo
+    rag.answer("¿Cuál es la presión de los neumáticos?", usuario_id="u1")
+    assert [t.pregunta for t in historial.turnos("u1")] == [
+        "¿y el par 2?",
+        "¿Cuál es la presión de los neumáticos?",
+    ]
+    # pregunta autocontenida: no se expande la consulta de retrieval
+    assert retriever.consultas[-1] == "¿Cuál es la presión de los neumáticos?"
+
+
+def test_rag_memoria_aislada_por_usuario_y_se_puede_limpiar() -> None:
+    retriever = _RetrieverGrabador([_chunk_prueba()])
+    llm = _LLMGrabador()
+    historial = HistorialConversacion(max_turns=6)
+    rag = ManualTallerRAG(retriever, llm, history=historial)  # type: ignore[arg-type]
+
+    rag.answer("¿Qué par lleva el sensor HO2?", usuario_id="u1")
+    rag.answer("¿y el par 2?", usuario_id="u2")
+
+    assert retriever.consultas[-1] == "¿y el par 2?"
+    prompt2 = llm.recibidos[-1].to_messages()[-1].content
+    assert "Sin turnos previos." in prompt2
+    assert historial.turnos("u2")[0].pregunta == "¿y el par 2?"
+
+    rag.limpiar_historial("u1")
+    assert historial.turnos("u1") == []
+    assert len(historial.turnos("u2")) == 1
+
+
+def test_rag_sin_usuario_no_usa_ni_guarda_memoria() -> None:
+    retriever = _RetrieverGrabador([_chunk_prueba()])
+    llm = _LLMGrabador()
+    historial = HistorialConversacion(max_turns=6)
+    rag = ManualTallerRAG(retriever, llm, history=historial)  # type: ignore[arg-type]
+
+    rag.answer("¿y el par 2?")
+
+    assert retriever.consultas == ["¿y el par 2?"]
+    assert historial.turnos("None") == []
+    assert historial.turnos("cli") == []
+
+
+def test_rag_sin_chunks_guarda_turno_con_mensaje_de_no_encontrado() -> None:
+    retriever = _RetrieverGrabador([])
+    llm = _LLMGrabador()
+    historial = HistorialConversacion(max_turns=6)
+    rag = ManualTallerRAG(retriever, llm, history=historial)  # type: ignore[arg-type]
+
+    respuesta = rag.answer("¿y el par 2?", usuario_id="u1")
+
+    assert "No encontré" in respuesta.answer
+    assert llm.recibidos == []
+    assert historial.turnos("u1")[0].pregunta == "¿y el par 2?"

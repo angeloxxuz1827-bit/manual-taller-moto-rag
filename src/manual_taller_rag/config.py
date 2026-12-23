@@ -13,6 +13,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from manual_taller_rag.chat_history import HistorialConversacion
 from manual_taller_rag.embeddings.base import EmbeddingsPort
 from manual_taller_rag.embeddings.bedrock_titan import BedrockTitanEmbeddings
 from manual_taller_rag.embeddings.ollama import OllamaEmbeddingsAdapter
@@ -191,13 +192,28 @@ def get_vectorstore(
     )
 
 
+def build_retriever(
+    settings: Settings | None = None,
+    *,
+    k: int | None = None,
+    fetch_k: int | None = None,
+    lambda_mult: float | None = None,
+) -> MMRRetriever:
+    """Construye el retriever MMR; permite sobrescribir parámetros (evaluación)."""
+    cfg = settings if settings is not None else load_settings()
+    store = get_vectorstore(cfg)
+    return MMRRetriever(
+        store,
+        k=cfg.retrieval_k if k is None else k,
+        fetch_k=cfg.mmr_fetch_k if fetch_k is None else fetch_k,
+        lambda_mult=cfg.mmr_lambda_mult if lambda_mult is None else lambda_mult,
+    )
+
+
 def build_rag(settings: Settings | None = None) -> ManualTallerRAG:
     """Construye la cadena RAG completa (retriever MMR + LLM) según ``.env``."""
     cfg = settings if settings is not None else load_settings()
-    store = get_vectorstore(cfg)
-    retriever = MMRRetriever(
-        store, k=cfg.retrieval_k, fetch_k=cfg.mmr_fetch_k, lambda_mult=cfg.mmr_lambda_mult
-    )
+    retriever = build_retriever(cfg)
     if cfg.llm_provider == "ollama":
         llm = construir_llm_ollama(
             base_url=cfg.ollama_base_url,
@@ -210,4 +226,6 @@ def build_rag(settings: Settings | None = None) -> ManualTallerRAG:
         raise ValueError(
             f"LLM_PROVIDER desconocido: {cfg.llm_provider!r} (esperado 'ollama' o 'bedrock')"
         )
-    return ManualTallerRAG(retriever, llm)
+    return ManualTallerRAG(
+        retriever, llm, history=HistorialConversacion(cfg.memory_max_turns)
+    )

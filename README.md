@@ -8,9 +8,21 @@ respuesta en español con **citas** vía LLM Bedrock configurable → interfaz i
 (adaptador), con estructura preparada para migrar a **EC2** y con Supabase pgvector como
 fase futura de vector store.
 
+## Flujo de ramas y pruebas locales
+
+`feature/<nombre>` y `fix/<nombre>` → PR a `dev` → PR de `dev` a `main`.
+**Solo** un push a `main` (con el contenido de `dev`) despliega en el Lenovo.
+Detalle en [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Para probar cambios sin desplegar está el entorno local del Acer (`.venv`,
+índice `.chroma/` copiado del Lenovo y Ollama de hp): ver
+[`docs/dev-local.md`](docs/dev-local.md) y el `Makefile` (`make test`,
+`make local-sync-index`, `make local-ask`, `make local-eval`).
+
 ## Estado
 
-Proyecto en **Fase 0** (scaffolding). El detalle de fases, requisitos y decisiones vive en:
+Fases 0–4 completadas y desplegadas en el Lenovo; F5–F7 en curso. El detalle de
+fases, requisitos y decisiones vive en:
 
 - [`docs/SPECS.md`](docs/SPECS.md) — especificaciones realizadas y pendientes.
 - [`AGENTS.md`](AGENTS.md) — convenciones, comandos y arquitectura (puertos/adaptadores).
@@ -29,6 +41,27 @@ Copy-Item .env.example .env   # rellenar secretos (TELEGRAM_BOT_TOKEN, etc.)
 # 3. Tests
 python -m pytest
 ```
+
+## Despliegue y operación (Lenovo)
+
+El repo **no usa runners self-hosted**. Al fusionar `dev` en `main`, el workflow
+`Publicar imagen` corre en `ubuntu-latest`, construye la imagen y la publica en
+GHCR (`ghcr.io/angeloxxuz1827-bit/manual-taller-moto-rag:latest` y `:sha-<commit>`).
+
+En el Lenovo (`~/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/`):
+
+- `.env` local (modo `600`) con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ALLOWED_CHAT_IDS`.
+- `docker login ghcr.io` una vez con un PAT de solo `read:packages`.
+- Actualizar el bot: `scripts/deploy-pull.sh` (o timer de systemd). Solo recrea
+  `bot` si cambió la imagen; no toca los volúmenes `manual_data`/`chroma_data`.
+- Ingesta manual (en el servidor):
+  ```bash
+  docker compose --env-file .env run --rm -T app scripts/ingest.py --file /runtime/data/GSX_GIXXER250.pdf
+  ```
+- Consulta manual (en el servidor):
+  ```bash
+  docker compose --env-file .env run --rm -T app -m manual_taller_rag.interfaces.cli "¿Qué par de apriete lleva el sensor HO2?"
+  ```
 
 ## Estructura
 
