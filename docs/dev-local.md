@@ -74,6 +74,7 @@ de hp). Para cambios solo de chat/retrieval no hace falta: basta `make local-syn
 
 ## Qué NO hacer desde local
 
-- No lanzar `deploy.yml`, `ingest.yml` ni `query.yml` para probar cambios pequeños.
-- No hacer push a `main` sin autorización: dispara `Deploy` en el Lenovo.
+- No lanzar `publish.yml` para probar cambios pequeños.
+- No hacer push a `main` sin autorización: publica una imagen nueva que el Lenovo aplicará.
+- La ingesta y la consulta reales se ejecutan localmente en el Lenovo con `docker compose run` (ver README).
 - El entorno local no modifica el índice del Lenovo: `local-sync-index` solo lee.

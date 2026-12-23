@@ -4,7 +4,7 @@ Mismo flujo que el proyecto `job-agent`:
 
 ```text
 feature/<nombre> ──┐
-                   ├──► dev ──► main ──► Deploy (runner lenovo-moto)
+                   ├──► dev ──► main ──► Publicar imagen (GHCR) ──► pull-deploy Lenovo
 fix/<nombre> ──────┘
 ```
 
@@ -12,12 +12,12 @@ Reglas duras:
 
 - **NUNCA** hagas push directo a `main` ni a `dev`. Todo entra por PR contra `dev`.
 - **NUNCA** mezcles una rama de trabajo directamente en `main`: `main` solo recibe
-  `dev`, porque `deploy.yml` despliega en push a `main` y exige que el contenido
-  venga de `dev`.
+  `dev`, porque `publish.yml` publica la imagen en push a `main` y exige que el
+  contenido venga de `dev`.
 - **Probar en local siempre** antes de pensar en desplegar. El despliegue no es la
   forma de probar: usa el entorno de [`docs/dev-local.md`](docs/dev-local.md).
-- **No desplegar sin autorización explícita**: un push a `main` reinicia el bot en
-  el Lenovo.
+- **No desplegar sin autorización explícita**: un push a `main` publica una imagen
+  nueva y el Lenovo la aplicará en el siguiente pull-deploy.
 
 ## Por cada tarea
 
@@ -69,12 +69,12 @@ Reglas duras:
    usuario):
    ```bash
    gh pr create --base main --head dev --title "release: <resumen>"
-   # merge → deploy.yml despliega en el Lenovo
+   # merge → publish.yml publica la imagen → Lenovo pull-deploy
    ```
 
-## Guard de `deploy.yml`
+## Guard de `publish.yml`
 
-`Deploy` compara el **contenido** de `main` con `origin/dev`:
+`Publicar imagen` compara el **contenido** de `main` con `origin/dev`:
 
 ```bash
 git diff --quiet "$GITHUB_SHA" refs/remotes/origin/dev
