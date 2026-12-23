@@ -142,5 +142,36 @@ el sensor ABS).
   retrieval si es seguimiento (`consulta_recuperacion`) y manda historial al prompt; CLI usa
   `usuario_id="cli"` + comando `limpiar`; Telegram usa `chat_id` + `/limpiar` (`/nuevo`).
   Verificado local real: «¿par del sensor HO2?» → 25 N·m; «¿y el sensor ET?» → 9,0 N·m (p.124/125).
-- Suite: **96 passed, 5 skipped**. Commits en `dev`: `9aca1b1`, `89ee0a5`, `a628719`
-  (ramas `feature/...` fusionadas en local; pendiente push de `dev` y decisión de release a `main`).
+- Suite: **96 passed, 5 skipped**. Commits en `dev`: `9aca1b1`, `89ee0a5`, `a628719`, `f063cce`
+  (ramas `feature/...` fusionadas y borradas en local; `dev` publicada en `origin/dev`;
+  `main` sigue en `039ff3b`, sin release todavía).
+
+### Respaldo en dos copias (2026-12-22)
+
+- **Guía**: `hp:/mnt/respaldos/README.md` (reglas: dos copias, autocontenido con `source/`,
+  sin secretos, permisos `yuyo:respaldo 770/660`, horario 03:00/03:30/04:00 Bogotá,
+  retención job-agent 7 días). Proyecto añadido al inventario y a las rutas canónicas
+  del README del disco.
+- **Lenovo** `~/.local/bin/manual-taller-moto-backup.sh` + timer usuario
+  `manual-taller-moto-backup.timer` (03:30 Bogotá, `Persistent=true`, `enabled`):
+  comprueba/despierta hp (`hp wake`), `flock`, copia Chroma en caliente (API sqlite
+  backup + segmentos) → `chroma_<stamp>.tar.gz`, empaqueta volumen `manual_data` (PDF) →
+  `manual_<stamp>.tar.gz`, `checksums_<stamp>.txt`, retención 7 días, snapshot `source/`
+  del checkout del runner (main desplegado; `COMMIT.txt` = `9e44118…`) y `docker-compose.yml`;
+  `rsync` a hp con `--delete` en `backups/` y `source/`; chgrp/chmod `respaldo`/770/660 y
+  `sha256sum -c` remoto.
+- **hp** `~/.local/bin/backup-disk.sh` (backup `.bak.2026-12-23_040716`) añade bloque
+  `manual-taller-moto`: espeja con `--delete` desde hp a
+  `/mnt/respaldos/angel-lenovo-debian/manual-taller-moto/` (vía `sg respaldo`).
+  `backup-disk.service` ejecutado OK (sincronizó Immich, job-agent y manual-taller-moto).
+- **Copias**: hp `/home/yuyo/Documentos/Personal/angel-alfonso/manual-taller-moto/` y disco
+  `/mnt/respaldos/angel-lenovo-debian/manual-taller-moto/` con `{backups,source,docker-compose.yml}`.
+  Dos juegos iniciales (`20261222_230720` manual y `20261222_231025` vía systemd).
+- **Verificación**: checksums OK en hp y disco; `gzip -t` OK; restauración de Chroma en
+  temp (Acer) → `PRAGMA integrity_check=ok`, 2.021 chunks, búsqueda funcional; SHA-256 PDF
+  restaurado `2ebfc237…` idéntico al volumen; source 61 archivos sin `.env`/`.git`/`data`/
+  `.chroma`; permisos 770/660 `yuyo:respaldo`.
+- **Harness global**: `~/Sistema/AGENTS.md` (sección `## Respaldos (/backup)`) y
+  `~/.config/opencode/commands/backup.md` actualizados con `manual-taller-moto` (paso 3.b,
+  verificaciones, timers) y regla de mantenimiento: al añadir/modificar algo del respaldo
+  actualizar **ambos** archivos + inventario del README del disco.

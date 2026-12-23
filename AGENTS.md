@@ -122,9 +122,34 @@ Procedimiento estándar:
 - **No desplegar para probar** ni lanzar workflows `ingest/query/deploy` por cambios
   pequeños; `main` solo con autorización explícita.
 
+## Respaldo (2026-12-22)
+
+Siguiendo la guía `hp:/mnt/respaldos/README.md` (dos copias de cada proyecto,
+autocontenido, sin secretos, permisos `yuyo:respaldo 770/660`):
+
+- **Copia 1 (hp)**: `/home/yuyo/Documentos/Personal/angel-alfonso/manual-taller-moto/{backups,source,docker-compose.yml}`.
+- **Copia 2 (disco externo)**: `/mnt/respaldos/angel-lenovo-debian/manual-taller-moto/{backups,source,docker-compose.yml}` (espejo que hace `backup-disk.sh` en hp).
+- **Script primario (Lenovo)**: `~/.local/bin/manual-taller-moto-backup.sh` + timer de usuario
+  `manual-taller-moto-backup.timer` (diario **03:30 Bogotá**, `Persistent=true`):
+  despierta hp si no responde, copia Chroma **en caliente** con la API de backup de sqlite
+  (sin parar el bot) + segmentos, empaqueta el volumen `manual_data` (PDF), hace `rsync`
+  de `backups/` (retención 7 días) y `source/` (snapshot del checkout del runner con
+  `COMMIT.txt` del commit desplegado) y de `docker-compose.yml`. Sin `.env` ni secretos.
+- **Segunda copia**: `hp:~/.local/bin/backup-disk.sh` (`backup-disk.timer`, 04:00 Bogotá)
+  espeja con `--delete` la copia de hp al disco externo.
+- **Verificado** (2026-12-22): `sha256sum -c` OK en hp y disco, `gzip -t` OK, 2.021 chunks
+  restaurados desde el tar de Chroma, SHA-256 del PDF restaurado idéntico al original,
+  permisos `yuyo:respaldo` 770/660. Pasos de restauración en el `README.md` del disco.
+- **Regla al tocar respaldos**: cada vez que se añada o modifique algo del respaldo hay que
+  actualizar **ambos** archivos — `~/Sistema/AGENTS.md` (sección `## Respaldos (/backup)`) y
+  `~/.config/opencode/commands/backup.md` — además del inventario en
+  `hp:/mnt/respaldos/README.md`.
+
 ## Estado actual
 
 **Fases 0–6 completadas** y F7 desplegada (bot 24/7 en Lenovo; F5 evaluación y F6
-memoria cerradas el 2026-12-22). Suite local: `96 passed, 5 skipped`; baseline
-retrieval híbrido hit@4 95,0 % (19/20) y recall@4 84,2 % con el set de 22 casos.
-Detalle vivo en `docs/SPECS.md` y `.opencode/memory/memory.md`.
+memoria cerradas el 2026-12-22), con **respaldo en dos copias** configurado (Lenovo → hp
++ disco externo). Suite local: `96 passed, 5 skipped`; baseline retrieval híbrido hit@4
+95,0 % (19/20) y recall@4 84,2 % con el set de 22 casos. `dev` publicado en `origin/dev`
+(commit `f063cce`); `main`/producción sigue en `039ff3b` (pendiente release para
+desplegar F5/F6). Detalle vivo en `docs/SPECS.md` y `.opencode/memory/memory.md`.
