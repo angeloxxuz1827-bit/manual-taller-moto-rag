@@ -156,13 +156,13 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ Tests: `tests/test_chat_history.py` + casos de memoria en `test_generation_rag.py` y `test_telegram.py`. Suite: **96 passed, 5 skipped**
 - ✅ **Criterio verificado (local, 2026-12-22)**: «¿Qué par de apriete lleva el sensor HO2?» → 25 N·m; seguimiento «¿y el sensor ET?» → 9,0 N·m con fuentes p.124/125 (el retrieval arrastra el tema y responde con el turno previo). Memoria en proceso: se pierde al reiniciar (documentado para F9)
 
-### Fase 7 — Interfaces (CLI + Telegram) 🚧 (código listo; falta desplegar con token)
+### Fase 7 — Interfaces (CLI + Telegram) ✅ (completada 2026-12-23)
 
 - ✅ `interfaces/cli.py`: CLI y REPL local para pruebas sin Telegram
 - ✅ `interfaces/telegram_adapter.py`: bot por **API HTTP oficial de Telegram** (long polling, `urllib` sin dependencias extra); comandos `/start`, `/ayuda`, `/id`; respuestas con `Fuentes: …`; troceo de mensajes >4000 chars; filtro opcional `TELEGRAM_ALLOWED_CHAT_IDS`; reintentos ante errores de red
-- ✅ Servicio `bot` en `docker-compose.yml` (`restart: unless-stopped`) actualizado en el Lenovo con `scripts/deploy-pull.sh` (imagen de GHCR); el token vive solo en el `.env` local `600` del servidor
-- ⬜ Desplegar con `TELEGRAM_BOT_TOKEN` (secreto) y verificar respuesta real en Telegram
-- **Criterio**: el bot responde en Telegram usando el RAG completo.
+- ✅ Servicio `bot` en `docker-compose.yml` (`restart: unless-stopped`) desplegado en el Lenovo con `scripts/deploy-pull.sh` (imagen de GHCR); el token vive solo en el `.env` local `600` del servidor
+- ✅ **Verificado en Telegram (2026-12-23)**: mensaje real «¿Qué par de apriete lleva el sensor HO2?» → respuesta «25 N·m (2.5 kgf-m, 18.5 lbf-ft)» con fuentes p.126/125/72; logs del bot confirman recepción (15:19:25) y respuesta (15:20:07, 42,1 s)
+- **Criterio**: el bot responde en Telegram usando el RAG completo. ✅
 
 ### Fase 8 — Docker ✅ (completada 2026-12-21)
 
