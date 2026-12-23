@@ -1,6 +1,6 @@
 # memory.md — contexto de manual-taller-moto-rag
 
-> Última actualización: 2026-10-22. Las especificaciones viven en `docs/SPECS.md`;
+> Última actualización: 2026-12-22. Las especificaciones viven en `docs/SPECS.md`;
 > aquí se guarda el **porqué** de las decisiones y el estado del entorno.
 
 ## Decisiones técnicas (y su porqué)
@@ -51,7 +51,11 @@ Ver checklist completo en `docs/SPECS.md`. **F0–F3 completadas (2026-10-22)**:
 
 ## Próxima acción
 
-Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en contenedor; bloqueada sólo por las credenciales AWS (IAM `job-agent-bedrock` sin permisos de S3 ni de Bedrock para los modelos del proyecto). Tras actualizar `.env` y GitHub Secrets: relanzar `ingest.yml` → verificar índice → `query.yml`. En F5, vigilar la calidad de las **1031 tablas** (mediana 75 chars) con el set de evals.
+Ver la sección **Estado 2026-12-22** (abajo): F0–F6 cerradas; ramas `dev`/`feature`/`fix`
+y entorno local listos (sin desplegar nada nuevo en `main` todavía). Siguiente: confirmar
+respuesta real del bot en Telegram, decidir si se publica `dev` → `main` (despliegue en
+Lenovo) y revisar el fallo q10 de la evaluación (retrieval confunde «rueda trasera» con
+el sensor ABS).
 
 ## Estado 2026-12-21 — F4 + demo RAG en contenedor (bloqueado por permisos AWS)
 
@@ -115,3 +119,28 @@ Ver la sección **Estado 2026-12-21** (abajo): F4 implementada y desplegada en c
 - `construir_contexto` ordena por `(page, chunk_index)`: en #13 los pasos 1-2 están al final de p.308 y 3-6 al inicio de p.309; en orden de manual llama3.2:3b los une y ya no mezcla la inspección de longitud.
 - Verificado directo: #13 → pasos correctos 1-6 (p.309/308/36); #15 → ahora incluye p.74 y cita DTC P0105/P0107 (C13), circuito del sensor IAP (redacción algo imprecisa: dice «sensor de inyección de aire»); HO2 sigue correcto (25/2.5/18.5). Suite **66 passed, 5 skipped**; deploy `50911320038` OK.
 - `HYBRID_SEARCH=false` en compose/.env revierte a dense+MMR si hiciera falta.
+
+### Flujo de ramas + entorno local + F5/F6 (2026-12-22)
+
+- **Flujo tipo job-agent**: ramas `feature/<tema>` y `fix/<tema>` → PR a `dev` → PR `dev` → `main`.
+  Solo un push a `main` dispara `deploy.yml` (guard: `git diff --quiet $GITHUB_SHA origin/dev`,
+  fail-closed). CI en `main`, `dev`, `feature/**`, `fix/**` y PRs. `make hooks` instala
+  `scripts/pre-push-guard.sh` (bloquea push a `main` con commits fuera de `dev`).
+  Añadidos `CONTRIBUTING.md`, `Makefile`, `docs/dev-local.md`, `scripts/sync_index.sh`.
+- **Entorno local (Acer)**: `.env` local actualizado (Ollama hp, `HYBRID_SEARCH=true`,
+  `RETRIEVAL_K=4`, `MMR_LAMBDA_MULT=0.85`); índice `.chroma/` copiado del volumen Docker del
+  Lenovo con `make local-sync-index` (28 MB, solo lectura en el servidor); `make local-search`,
+  `make local-ask`, `make local-cli`, `make local-eval`. No hace falta desplegar para probar.
+- **F5 evaluación**: `tests/evals/queries.json` (22 casos: 20 evaluables + 2 fuera de alcance),
+  `src/manual_taller_rag/evaluation.py` + `scripts/evaluate.py` (`hit@k`/`recall@k`, `--json`,
+  `--min-hit`), `build_retriever` en config. Baseline local k=4 híbrido: **hit@4 95,0 % (19/20)**,
+  **recall@4 84,2 %**; fallo q10 «¿Cómo se retira e instala la rueda trasera?» recupera p.408/298/409
+  (sensor ABS / cojinete) en vez de p.294/295 (título del manual «rueda trasero»). D-05: umbral
+  de regresión `hit@4 >= 0,90` en `make local-eval`.
+- **F6 memoria**: `chat_history.py` (`HistorialConversacion`, `Turno`, `MEMORY_MAX_TURNS=6`,
+  aislado por usuario, hilos); `rag.answer(pregunta, usuario_id=...)` expande la consulta de
+  retrieval si es seguimiento (`consulta_recuperacion`) y manda historial al prompt; CLI usa
+  `usuario_id="cli"` + comando `limpiar`; Telegram usa `chat_id` + `/limpiar` (`/nuevo`).
+  Verificado local real: «¿par del sensor HO2?» → 25 N·m; «¿y el sensor ET?» → 9,0 N·m (p.124/125).
+- Suite: **96 passed, 5 skipped**. Commits en `dev`: `9aca1b1`, `89ee0a5`, `a628719`
+  (ramas `feature/...` fusionadas en local; pendiente push de `dev` y decisión de release a `main`).

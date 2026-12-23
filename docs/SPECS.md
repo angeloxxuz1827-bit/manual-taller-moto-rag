@@ -126,7 +126,7 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ✅ `scripts/preview_chunks.py`: explorar chunks a demanda (`--paginas 116,130` | `1-5` | `todas`, `--n`, `--ancho`) usando el config de `.env`
 - ✅ **D-01 cerrado**: 1200/150 validados con estas stats (mediana 910 < 1200; sin pérdidas); reabrir solo si F5 muestra problemas de calidad
 
-### Fase 4 — Embeddings + vector store 🚧 (código implementado; falta ingesta real)
+### Fase 4 — Embeddings + vector store ✅ (completada 2026-12-21)
 
 - ✅ `embeddings/base.py` (puerto) + `embeddings/bedrock_titan.py` (vía `langchain-aws`, `amazon.titan-embed-text-v2:0`, 1024d, vectores normalizados)
 - ✅ `vectorstore/base.py` (puerto) + `vectorstore/chroma.py` (persistencia en disco, upsert por ID, búsqueda MMR)
@@ -164,12 +164,12 @@ RAG end-to-end sobre el manual de taller de una motocicleta en PDF, con etapas *
 - ⬜ Desplegar con `TELEGRAM_BOT_TOKEN` (secreto) y verificar respuesta real en Telegram
 - **Criterio**: el bot responde en Telegram usando el RAG completo.
 
-### Fase 8 — Docker 🚧 (Dockerfile + compose adelantados)
+### Fase 8 — Docker ✅ (completada 2026-12-21)
 
 - ✅ `Dockerfile` (`python:3.12-slim`, dependencias fijadas, usuario `appuser`, entrypoint `python`)
-- ✅ `docker-compose.yml` (servicio `app`; Chroma embebido en V1; datos en volúmenes Docker `manual_data` y `chroma_data`; sin secretos en el YAML)
-- ⬜ `docker compose up --build` levantando el bot/CLI como servicio (el bot llega en F7)
-- **Criterio**: `docker compose up --build` levanta el bot/CLI en una máquina limpia.
+- ✅ `docker-compose.yml` (servicios `app` y `bot`; Chroma embebido en V1; datos en volúmenes Docker `manual_data` y `chroma_data`; sin secretos en el YAML)
+- ✅ Workflows `ci.yml` (pytest + build de imagen), `ingest.yml` / `query.yml` (`workflow_dispatch` en runner `lenovo-moto`) y `deploy.yml` (push a `main` con guard de contenido desde `dev`; construye imagen y levanta `bot` con `restart: unless-stopped`)
+- ✅ **Criterio**: el bot 24/7 corre en el Lenovo con la imagen construida por el workflow y el índice en el volumen Docker (verificado 2026-12-21); la CLI se ejecuta con `docker compose run --rm app`
 
 ### Fase 9 — 🔮 Migración a EC2 (futuro)
 

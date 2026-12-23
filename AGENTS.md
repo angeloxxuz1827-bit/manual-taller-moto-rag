@@ -68,8 +68,17 @@ python -m pytest
 # REPL local sin Telegram — habilitado en Fase 7
 python -m manual_taller_rag.interfaces.cli
 
-# Docker — habilitado en Fase 8
-docker compose up --build
+# Evaluación de retrieval — habilitado en Fase 5
+python scripts/evaluate.py
+
+# Tests (gated: RUN_PDF_TESTS=1 → tests contra el PDF real; RUN_S3_TESTS=1 → round-trip S3 real)
+python -m pytest
+
+# Atajos en local (Acer) — ver docs/dev-local.md
+make test && make hooks
+make local-sync-index                     # copia .chroma/ del Lenovo (solo lectura)
+make local-ask Q="¿Qué par lleva el sensor HO2?"
+make local-eval                           # hit@k >= 0.90 por defecto
 ```
 
 > Los comandos se activan conforme se completan las fases; el estado vive en `docs/SPECS.md`.
@@ -101,10 +110,21 @@ Procedimiento estándar:
 3. Tras un cambio aprobado, ejecutar la **menor verificación relevante** (pytest, script de ingesta, comando suelto).
 4. Actualizar `docs/SPECS.md` (✓/pendiente) y la memoria si hay decisiones nuevas.
 
+## Flujo de ramas y pruebas locales (2026-12-22)
+
+- **Ramas**: `feature/<tema>` o `fix/<tema>` → PR a `dev` → PR de `dev` a `main`.
+  Nunca push directo a `main` ni a `dev`. Detalle en `CONTRIBUTING.md`.
+- **Despliegue**: solo un push a `main` dispara `deploy.yml` (contenido de `main`
+  debe coincidir con `origin/dev`); `make hooks` bloquea push directo a `main`.
+- **Probar en local siempre** (Acer): `make test`, `make local-eval`,
+  `make local-ask Q="…"`, `make local-cli`; índice `.chroma/` copiado del Lenovo con
+  `make local-sync-index`; Ollama en hp. Ver `docs/dev-local.md`.
+- **No desplegar para probar** ni lanzar workflows `ingest/query/deploy` por cambios
+  pequeños; `main` solo con autorización explícita.
+
 ## Estado actual
 
-**Fases 0–3 completadas (2026-10-22)**: contexto, scaffolding, `StoragePort` local+S3 con bucket,
-extractor **híbrido** (texto PyMuPDF + tablas pdfplumber, normalización; D-09) y **chunker**
-(splitter español, tablas atómicas, metadata 100%, IDs hash estables) con criterios verificados
-contra el PDF real. Suite: `25 passed, 1 skipped`.
-**Siguiente: Fase 4 (embeddings Bedrock + Chroma + ingesta).**
+**Fases 0–6 completadas** y F7 desplegada (bot 24/7 en Lenovo; F5 evaluación y F6
+memoria cerradas el 2026-12-22). Suite local: `96 passed, 5 skipped`; baseline
+retrieval híbrido hit@4 95,0 % (19/20) y recall@4 84,2 % con el set de 22 casos.
+Detalle vivo en `docs/SPECS.md` y `.opencode/memory/memory.md`.
