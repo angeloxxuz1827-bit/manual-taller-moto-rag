@@ -136,7 +136,7 @@ autocontenido, sin secretos, permisos `yuyo:respaldo 770/660`):
   `manual-taller-moto-backup.timer` (diario **03:30 Bogotá**, `Persistent=true`):
   despierta hp si no responde, copia Chroma **en caliente** con la API de backup de sqlite
   (sin parar el bot) + segmentos, empaqueta el volumen `manual_data` (PDF), hace `rsync`
-  de `backups/` (retención 7 días) y `source/` (snapshot del checkout del runner con
+  de `backups/` (retención 7 días) y `source/` (snapshot del clon local `source-repo` con
   `COMMIT.txt` del commit desplegado) y de `docker-compose.yml`. Sin `.env` ni secretos.
 - **Segunda copia**: `hp:~/.local/bin/backup-disk.sh` (`backup-disk.timer`, 04:00 Bogotá)
   espeja con `--delete` la copia de hp al disco externo.
@@ -150,9 +150,10 @@ autocontenido, sin secretos, permisos `yuyo:respaldo 770/660`):
 
 ## Estado actual
 
-**Fases 0–6 completadas** y F7 desplegada (bot 24/7 en Lenovo; F5 evaluación y F6
-memoria cerradas el 2026-12-22), con **respaldo en dos copias** configurado (Lenovo → hp
-+ disco externo). Suite local: `96 passed, 5 skipped`; baseline retrieval híbrido hit@4
-95,0 % (19/20) y recall@4 84,2 % con el set de 22 casos. `dev` publicado en `origin/dev`
-(commit `f063cce`); `main`/producción sigue en `039ff3b` (pendiente release para
-desplegar F5/F6). Detalle vivo en `docs/SPECS.md` y `.opencode/memory/memory.md`.
+**Fases 0–8 completadas** (F7 verificada en Telegram el 2026-12-23; bot 24/7 en Lenovo;
+F5 evaluación y F6 memoria cerradas el 2026-12-22), con **respaldo en dos copias**
+configurado (Lenovo → hp + disco externo). Suite local: `96 passed, 5 skipped`; baseline
+retrieval híbrido hit@4 95,0 % (19/20) y recall@4 84,2 % con el set de 22 casos.
+`dev` publicado en `origin/dev` (commit `b1f5873`); `main`/producción en `c700cd2`
+(release #2 con GHCR + pull-deploy). Pendientes: revisión q10/D-03; F9 (EC2) y F10
+(Supabase pgvector) futuras. Detalle vivo en `docs/SPECS.md` y `.opencode/memory/memory.md`.

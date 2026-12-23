@@ -1,6 +1,6 @@
 # memory.md — contexto de manual-taller-moto-rag
 
-> Última actualización: 2026-12-22. Las especificaciones viven en `docs/SPECS.md`;
+> Última actualización: 2026-12-23. Las especificaciones viven en `docs/SPECS.md`;
 > aquí se guarda el **porqué** de las decisiones y el estado del entorno.
 
 ## Decisiones técnicas (y su porqué)
@@ -33,7 +33,7 @@
 
 ## Estado de fases
 
-Ver checklist completo en `docs/SPECS.md`. **F0–F3 completadas (2026-10-22)**: scaffolding; storage local+S3 con bucket; extractor **híbrido** D-09 (texto PyMuPDF + tablas pdfplumber, 1654 bloques, 623/626 páginas, **288 s**); chunker con tablas atómicas, metadata 100% e IDs estables (2021 chunks: 990 texto + 1031 tablas, 0 duplicados; D-01 cerrado con 1200/150). Suite: `25 passed, 1 skipped`. F4–F8 pendientes; F9 (EC2) y F10 (Supabase) futuras.
+Ver checklist completo en `docs/SPECS.md`. **F0–F8 completadas** (F7 verificada en Telegram el 2026-12-23; F5 evaluación y F6 memoria cerradas el 2026-12-22). Pendientes de calidad: revisión del fallo q10 de evaluación y decisión D-03 (umbral de «no lo sé»). F9 (EC2) y F10 (Supabase pgvector) futuras.
 
 ## Aprendizajes
 
@@ -51,11 +51,10 @@ Ver checklist completo en `docs/SPECS.md`. **F0–F3 completadas (2026-10-22)**:
 
 ## Próxima acción
 
-Ver la sección **Estado 2026-12-22** (abajo): F0–F6 cerradas; ramas `dev`/`feature`/`fix`
-y entorno local listos (sin desplegar nada nuevo en `main` todavía). Siguiente: confirmar
-respuesta real del bot en Telegram, decidir si se publica `dev` → `main` (despliegue en
-Lenovo) y revisar el fallo q10 de la evaluación (retrieval confunde «rueda trasera» con
-el sensor ABS).
+F7 cerrada (2026-12-23): bot conectado y respuesta real verificada en Telegram.
+F0–F8 completadas y despliegue estable con GHCR + pull-deploy. Siguientes opciones:
+revisar el fallo q10 de evaluación y decidir D-03 (umbral de «no lo sé»), o iniciar
+F9 (EC2) / F10 (Supabase pgvector) con aprobación de recursos cloud.
 
 ## Estado 2026-12-21 — F4 + demo RAG en contenedor (bloqueado por permisos AWS)
 
@@ -187,3 +186,11 @@ el sensor ABS).
   Ingesta/consulta ahora se ejecutan manualmente en Lenovo con `docker compose run`.
 - **Secretos**: `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ALLOWED_CHAT_IDS` viven solo en `.env` local `600`
   del Lenovo; no se usan GitHub Secrets para desplegar.
+
+### Cierre F7 — respuesta real en Telegram (2026-12-23)
+
+- Mensaje real del usuario al bot `@Rag_Moto_Agent_Bot`: «¿Qué par de apriete lleva el sensor HO2?».
+- Respuesta recibida: «25 N·m (2.5 kgf-m, 18.5 lbf-ft)» con fuentes p.126/125/72.
+- Logs del contenedor `manual-taller-moto-bot-1`: mensaje recibido 15:19:25, embeddings/chat
+  contra Ollama en hp con HTTP 200 y respuesta enviada 15:20:07 (42,1 s).
+- Fase 7 marcada ✅ en `docs/SPECS.md`; quedan pendientes calidad q10/D-03 y fases futuras F9/F10.
