@@ -114,13 +114,16 @@ Procedimiento estándar:
 
 - **Ramas**: `feature/<tema>` o `fix/<tema>` → PR a `dev` → PR de `dev` a `main`.
   Nunca push directo a `main` ni a `dev`. Detalle en `CONTRIBUTING.md`.
-- **Despliegue**: solo un push a `main` dispara `deploy.yml` (contenido de `main`
-  debe coincidir con `origin/dev`); `make hooks` bloquea push directo a `main`.
+- **Despliegue**: solo un push a `main` dispara `publish.yml` (contenido de `main`
+  debe coincidir con `origin/dev`), que construye y publica la imagen en GHCR;
+  el Lenovo la descarga con `scripts/deploy-pull.sh` (sin runners self-hosted).
+  `make hooks` bloquea push directo a `main`.
 - **Probar en local siempre** (Acer): `make test`, `make local-eval`,
   `make local-ask Q="…"`, `make local-cli`; índice `.chroma/` copiado del Lenovo con
   `make local-sync-index`; Ollama en hp. Ver `docs/dev-local.md`.
-- **No desplegar para probar** ni lanzar workflows `ingest/query/deploy` por cambios
-  pequeños; `main` solo con autorización explícita.
+- **No desplegar para probar** ni publicar imagen por cambios pequeños; `main`
+  solo con autorización explícita. La ingesta/consulta se ejecutan localmente en
+  el Lenovo con `docker compose run` (ver README).
 
 ## Respaldo (2026-12-22)
 

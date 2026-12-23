@@ -42,6 +42,27 @@ Copy-Item .env.example .env   # rellenar secretos (TELEGRAM_BOT_TOKEN, etc.)
 python -m pytest
 ```
 
+## Despliegue y operación (Lenovo)
+
+El repo **no usa runners self-hosted**. Al fusionar `dev` en `main`, el workflow
+`Publicar imagen` corre en `ubuntu-latest`, construye la imagen y la publica en
+GHCR (`ghcr.io/angeloxxuz1827-bit/manual-taller-moto-rag:latest` y `:sha-<commit>`).
+
+En el Lenovo (`~/Documentos/Personal/angel-alfonso/proyectos/manual-taller-moto/`):
+
+- `.env` local (modo `600`) con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ALLOWED_CHAT_IDS`.
+- `docker login ghcr.io` una vez con un PAT de solo `read:packages`.
+- Actualizar el bot: `scripts/deploy-pull.sh` (o timer de systemd). Solo recrea
+  `bot` si cambió la imagen; no toca los volúmenes `manual_data`/`chroma_data`.
+- Ingesta manual (en el servidor):
+  ```bash
+  docker compose --env-file .env run --rm -T app scripts/ingest.py --file /runtime/data/GSX_GIXXER250.pdf
+  ```
+- Consulta manual (en el servidor):
+  ```bash
+  docker compose --env-file .env run --rm -T app -m manual_taller_rag.interfaces.cli "¿Qué par de apriete lleva el sensor HO2?"
+  ```
+
 ## Estructura
 
 ```

@@ -175,3 +175,15 @@ el sensor ABS).
   `~/.config/opencode/commands/backup.md` actualizados con `manual-taller-moto` (paso 3.b,
   verificaciones, timers) y regla de mantenimiento: al añadir/modificar algo del respaldo
   actualizar **ambos** archivos + inventario del README del disco.
+
+### Despliegue seguro sin runner (2026-12-23)
+
+- **Sin runners self-hosted**: se eliminaron los runners de GitHub (units deshabilitadas,
+  carpetas borradas y desregistrados en GitHub) tras la auditoría de seguridad.
+- **GHCR + pull-deploy**: `publish.yml` (push a `main`, runner `ubuntu-latest`) construye y
+  publica `ghcr.io/angeloxxuz1827-bit/manual-taller-moto-rag:latest` y `:sha-<commit>`.
+  En Lenovo, `scripts/deploy-pull.sh` descarga y recrea solo `bot` si cambia la imagen.
+- **Workflows eliminados**: `deploy.yml`, `ingest.yml` y `query.yml` (dependían de self-hosted).
+  Ingesta/consulta ahora se ejecutan manualmente en Lenovo con `docker compose run`.
+- **Secretos**: `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ALLOWED_CHAT_IDS` viven solo en `.env` local `600`
+  del Lenovo; no se usan GitHub Secrets para desplegar.
